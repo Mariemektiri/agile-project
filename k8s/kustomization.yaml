@@ -1,0 +1,10 @@
+# Le Secret n'est pas liste ici : il est cree a part depuis k8s/secret.yaml (non versionne).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - mysql-statefulset.yaml
+  - api-deployment.yaml
+  - api-service.yaml
+  - ingress.yaml
