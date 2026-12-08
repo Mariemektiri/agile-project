@@ -74,6 +74,19 @@ Il faut un serveur MySQL. La connexion se configure par variables d'environnemen
 ./mvnw spring-boot:run
 ```
 
+## Santé et métriques
+
+Les endpoints Actuator sont servis sur un port dédié, `8081` (variable `MANAGEMENT_PORT`), distinct du port de l'API (`8080`) :
+
+| Endpoint | Contenu |
+|----------|---------|
+| `GET :8081/actuator/health` | état de l'application et de la base (utilisé par les sondes Kubernetes) |
+| `GET :8081/actuator/prometheus` | métriques Micrometer au format Prometheus (requêtes HTTP avec histogramme de latence, JVM, pool de connexions…) |
+
+En Kubernetes, ce port est exposé par le Service `agile-api` (port `management`) mais n'est pas routé par l'Ingress.
+
+Le dossier `monitoring/` contient le ServiceMonitor pour Prometheus, les valeurs Helm de `kube-prometheus-stack` et un dashboard Grafana (`grafana-dashboard.json` : requêtes par seconde, latence p95 et moyenne, erreurs 5xx, mémoire JVM).
+
 ## Tests
 
 ```bash

@@ -41,8 +41,9 @@ public class SecurityConfig {
                                 "/swagger-ui.html"
                         ).permitAll()
 
-                        // 🔓 SANTE (sondes Kubernetes)
-                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        // 🔓 SANTE ET METRIQUES (sondes Kubernetes, Prometheus)
+                        .requestMatchers("/actuator/health", "/actuator/health/**",
+                                "/actuator/prometheus").permitAll()
 
                         // 🔓 AUTH
                         .requestMatchers("/api/auth/**").permitAll()

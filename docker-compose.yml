@@ -25,6 +25,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-changeme}
     ports:
       - "8080:8080"
+      - "8081:8081"
 
 volumes:
   db_data:

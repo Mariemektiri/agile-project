@@ -124,9 +124,9 @@ jobs:
 
       - name: Verifier que l'API repond
         run: |
-          kubectl -n agile-project port-forward service/agile-api 8080:80 &
+          kubectl -n agile-project port-forward service/agile-api 8081:8081 &
           sleep 5
-          curl -sf http://localhost:8080/actuator/health
+          curl -sf http://localhost:8081/actuator/health
 
       - name: Diagnostic en cas d'echec
         if: failure()
