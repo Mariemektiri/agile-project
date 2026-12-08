@@ -3,20 +3,134 @@ name: CI
 on:
   push:
     branches: [ master ]
+    tags: [ 'v*' ]
   pull_request:
+  workflow_dispatch:
+
+env:
+  IMAGE_NAME: agile-project
 
 jobs:
-  build-and-test:
+  tests:
+    name: Tests et couverture
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Installer Java 17
+      - name: Installer Java 17 (avec cache Maven)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
 
-      - name: Compiler et lancer les tests
+      - name: Compiler, tester et generer le rapport JaCoCo
         run: mvn -B verify
+
+      - name: Resume de couverture
+        run: |
+          awk -F, 'NR>1 { m+=$8; c+=$9 } END { printf "### Couverture JaCoCo (lignes)\n\n%d / %d lignes couvertes (%.1f %%)\n", c, m+c, 100*c/(m+c) }' \
+            target/site/jacoco/jacoco.csv >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publier le rapport JaCoCo
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-jacoco
+          path: target/site/jacoco/
+
+  image:
+    name: Build et push de l'image Docker
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nom de l'image (ghcr.io exige des minuscules)
+        id: meta
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "image=ghcr.io/${owner}/${IMAGE_NAME}:${{ github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Connexion a ghcr.io
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build (et push hors pull request)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploiement (cluster kind ephemere)
+    needs: image
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Creer un cluster kind
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: agile
+
+      - name: Connexion a ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Charger l'image publiee dans le cluster
+        run: |
+          docker pull "${{ needs.image.outputs.image }}"
+          kind load docker-image "${{ needs.image.outputs.image }}" --name agile
+
+      - name: Creer le Secret (mots de passe generes, jamais stockes)
+        run: |
+          kubectl apply -f k8s/namespace.yaml
+          kubectl -n agile-project create secret generic agile-secrets \
+            --from-literal=MYSQL_ROOT_PASSWORD="$(openssl rand -hex 16)" \
+            --from-literal=DB_USERNAME=agile \
+            --from-literal=DB_PASSWORD="$(openssl rand -hex 16)"
+
+      - name: Appliquer les manifestes avec l'image du commit
+        run: |
+          kubectl apply -k k8s
+          kubectl -n agile-project set image deployment/agile-api agile-api="${{ needs.image.outputs.image }}"
+
+      - name: Attendre que MySQL et l'API soient prets
+        run: |
+          kubectl -n agile-project rollout status statefulset/mysql --timeout=300s
+          kubectl -n agile-project rollout status deployment/agile-api --timeout=300s
+          kubectl -n agile-project get pods
+
+      - name: Verifier que l'API repond
+        run: |
+          kubectl -n agile-project port-forward service/agile-api 8080:80 &
+          sleep 5
+          curl -sf http://localhost:8080/actuator/health
+
+      - name: Diagnostic en cas d'echec
+        if: failure()
+        run: |
+          kubectl -n agile-project get all
+          kubectl -n agile-project describe pods
+          kubectl -n agile-project logs deployment/agile-api --tail=200 || true

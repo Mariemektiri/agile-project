@@ -1,5 +1,7 @@
 # Agile Project API
 
+[![CI](https://github.com/Mariemektiri/agile-project/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Mariemektiri/agile-project/actions/workflows/ci.yml)
+
 API REST de gestion de projets Agile (Scrum) : epics, user stories, product backlog, sprint backlog, sprints et tâches, avec authentification JWT et contrôle d'accès par rôles.
 
 ## Technologies
@@ -78,4 +80,18 @@ Il faut un serveur MySQL. La connexion se configure par variables d'environnemen
 ./mvnw test
 ```
 
-Les tests utilisent une base H2 en mémoire et ne nécessitent pas MySQL. Ils sont lancés automatiquement par GitHub Actions à chaque push et pull request (`.github/workflows/ci.yml`).
+Les tests utilisent une base H2 en mémoire et ne nécessitent pas MySQL.
+
+La couverture est mesurée par JaCoCo pendant `./mvnw verify` ; le rapport HTML est généré dans `target/site/jacoco/index.html`.
+
+## Intégration continue
+
+Le workflow `.github/workflows/ci.yml` contient trois jobs :
+
+| Job | Déclenchement | Rôle |
+|-----|---------------|------|
+| `tests` | push sur `master`, tag `v*`, pull request, lancement manuel | `mvn -B verify` avec cache Maven ; publie le rapport JaCoCo en artefact (`rapport-jacoco`) et le taux de couverture des lignes dans le résumé du run |
+| `image` | après `tests` | construit l'image Docker ; hors pull request, la pousse sur `ghcr.io/mariemektiri/agile-project:<sha du commit>` |
+| `deploy` | lancement manuel (`workflow_dispatch`) ou tag `v*` | crée un cluster kind éphémère dans le runner, y déploie `k8s/` avec l'image du commit, attend que MySQL et l'API soient prêts puis appelle `/actuator/health` |
+
+Le job `deploy` vérifie que le déploiement Kubernetes fonctionne ; il ne déploie pas sur un cluster permanent. Les mots de passe du Secret y sont générés aléatoirement à chaque exécution.
