@@ -1,0 +1,81 @@
+# Agile Project API
+
+API REST de gestion de projets Agile (Scrum) : epics, user stories, product backlog, sprint backlog, sprints et tâches, avec authentification JWT et contrôle d'accès par rôles.
+
+## Technologies
+
+- Java 17, Spring Boot, Spring Data JPA, Spring Security
+- MySQL (H2 en mémoire pour les tests)
+- JWT (jjwt), documentation OpenAPI / Swagger
+- JUnit 5 et Mockito
+- Docker, Docker Compose, GitHub Actions
+
+## Architecture
+
+Architecture en couches : `controller` → `service` → `repository`, avec des DTO pour les échanges et une gestion centralisée des erreurs (`GlobalExceptionHandler`).
+
+Deux patrons de conception sont utilisés :
+
+- **Strategy** (`strategy/moscow`) : la priorisation MoSCoW (MUST, SHOULD, COULD, WONT) est appliquée par une stratégie dédiée à chaque niveau.
+- **Observer** (`event` et `observer`) : un événement est publié à chaque changement de statut d'une user story, et des observateurs réagissent.
+
+Règle métier : une user story ne peut pas passer à `DONE` si elle n'a aucune tâche.
+
+## Rôles
+
+| Rôle | Description |
+|------|-------------|
+| `PO` | Product Owner : crée le product backlog et les user stories |
+| `SCRUM_MASTER` | Gère les sprints et les utilisateurs |
+| `DEV` | Développeur : crée et met à jour les tâches |
+
+## Endpoints principaux
+
+| Ressource | Chemin |
+|-----------|--------|
+| Authentification | `POST /api/auth/register`, `POST /api/auth/login` |
+| Utilisateurs | `/api/users` |
+| Epics | `/api/epics` |
+| Product backlogs | `/api/product-backlogs` |
+| Sprint backlogs | `/api/sprint-backlogs` |
+| Sprints | `/api/sprints` |
+| User stories | `/api/user-stories` (dont `PUT /{id}/status`, `/priority`, `/moscow`, `/assign-to-sprint`) |
+| Tâches | `/api/tasks` (dont `PUT /{taskId}/assign/{devId}` et `/{id}/status`) |
+
+La documentation interactive est disponible sur `http://localhost:8080/swagger-ui/index.html`.
+
+## Lancer le projet
+
+### Avec Docker Compose
+
+```bash
+docker compose up --build
+```
+
+Le mot de passe MySQL se définit avec la variable `DB_PASSWORD` (valeur par défaut : `changeme`) :
+
+```bash
+DB_PASSWORD=monMotDePasse docker compose up --build
+```
+
+### En local
+
+Il faut un serveur MySQL. La connexion se configure par variables d'environnement :
+
+| Variable | Valeur par défaut |
+|----------|-------------------|
+| `DB_URL` | `jdbc:mysql://localhost:3306/agile_db?createDatabaseIfNotExist=true` |
+| `DB_USERNAME` | `root` |
+| `DB_PASSWORD` | (vide) |
+
+```bash
+./mvnw spring-boot:run
+```
+
+## Tests
+
+```bash
+./mvnw test
+```
+
+Les tests utilisent une base H2 en mémoire et ne nécessitent pas MySQL. Ils sont lancés automatiquement par GitHub Actions à chaque push et pull request (`.github/workflows/ci.yml`).
