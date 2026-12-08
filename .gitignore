@@ -35,3 +35,6 @@ build/
 /.idea
 *.iml
 .env
+
+### Kubernetes ###
+k8s/secret.yaml

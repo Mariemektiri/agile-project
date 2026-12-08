@@ -1,0 +1,18 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agile-api
+  namespace: agile-project
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: agile.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: agile-api
+                port:
+                  name: http
