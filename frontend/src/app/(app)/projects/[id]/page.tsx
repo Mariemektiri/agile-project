@@ -72,7 +72,15 @@ function ProjectDetailView({ id }: { id: number }) {
     <div className="flex flex-col gap-8">
       <div>
         <Link href="/projects" className="text-sm text-slate-500 underline">← Projets</Link>
-        <h1 className="mt-1 text-2xl font-semibold">{project.name || `Projet #${project.id}`}</h1>
+        <div className="mt-1 flex items-center justify-between gap-4">
+          <h1 className="text-2xl font-semibold">{project.name || `Projet #${project.id}`}</h1>
+          <Link
+            href={`/projects/${id}/backlog`}
+            className="rounded border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100"
+          >
+            Backlog
+          </Link>
+        </div>
         <p className="text-sm text-slate-500">
           {epics.length} epic(s) · {stories.length} user stor{stories.length > 1 ? "ies" : "y"}
         </p>
