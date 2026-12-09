@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiErrorMessage } from "./api-errors";
+import { apiErrorMessage, NETWORK_ERROR } from "./api-errors";
 
 type FetchResult<T> = { data?: T; error?: unknown; response: Response };
 
@@ -33,7 +33,7 @@ export function useApiQuery<T>(load: () => Promise<FetchResult<T>>, key: string)
             : { status: "error", message: apiErrorMessage(response, error) },
         );
       })
-      .catch(() => !cancelled && setState({ status: "error", message: "API injoignable." }));
+      .catch(() => !cancelled && setState({ status: "error", message: NETWORK_ERROR }));
     return () => {
       cancelled = true;
     };

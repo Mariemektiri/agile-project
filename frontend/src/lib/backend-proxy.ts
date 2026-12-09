@@ -6,6 +6,9 @@ export function buildUpstreamUrl(apiUrl: string, segments: string[], search: str
   return `${apiUrl}/${segments.map(encodeURIComponent).join("/")}${search}`;
 }
 
+/** Délai maximal d'attente de l'API avant de répondre 504. */
+export const UPSTREAM_TIMEOUT_MS = 15_000;
+
 function json(status: number, body: unknown): Response {
   return Response.json(body, { status });
 }
@@ -21,6 +24,7 @@ export async function forwardToApi(
   token: string | undefined,
   apiUrl: string,
   fetchImpl: (url: string, init: RequestInit) => Promise<Response> = fetch,
+  timeoutMs: number = UPSTREAM_TIMEOUT_MS,
 ): Promise<Response> {
   const session = readValidSession(token);
   if (!session || !token) {
@@ -37,12 +41,22 @@ export async function forwardToApi(
   headers.set("Accept", request.headers.get("accept") ?? "application/json");
 
   const hasBody = !["GET", "HEAD"].includes(request.method);
-  const upstream = await fetchImpl(url, {
-    method: request.method,
-    headers,
-    body: hasBody ? await request.text() : undefined,
-    cache: "no-store",
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetchImpl(url, {
+      method: request.method,
+      headers,
+      body: hasBody ? await request.text() : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (e) {
+    // API arrêtée, port-forward coupé, DNS… : erreur réseau explicite pour le client
+    if (e instanceof DOMException && e.name === "TimeoutError") {
+      return json(504, { error: "API_TIMEOUT", message: "L'API n'a pas répondu à temps" });
+    }
+    return json(502, { error: "API_UNREACHABLE", message: "API injoignable" });
+  }
 
   const responseHeaders = new Headers();
   const upstreamType = upstream.headers.get("content-type");

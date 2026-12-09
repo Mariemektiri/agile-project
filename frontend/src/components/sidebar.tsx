@@ -3,6 +3,7 @@ import Link from "next/link";
 import { logout } from "@/app/actions";
 import { getSession } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/session";
+import { NavLinks } from "./nav-links";
 
 async function CurrentUser() {
   const session = await getSession();
@@ -31,9 +32,9 @@ export function Sidebar() {
         <Link href="/" className="mb-4 text-lg font-semibold">
           Agile Project
         </Link>
-        <Link href="/projects" className="text-slate-300 hover:text-white">
-          Projets
-        </Link>
+        <Suspense>
+          <NavLinks />
+        </Suspense>
       </nav>
       <Suspense fallback={<p className="text-sm text-slate-400">Chargement…</p>}>
         <CurrentUser />

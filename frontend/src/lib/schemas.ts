@@ -75,3 +75,16 @@ export function toStoryBody(input: StoryInput, projectId: number) {
     epic: input.epicId ? { id: Number(input.epicId) } : undefined,
   };
 }
+
+export const sprintSchema = z
+  .object({
+    name: requiredText("Le nom"),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La date de début est obligatoire"),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La date de fin est obligatoire"),
+  })
+  .refine((v) => v.endDate >= v.startDate, {
+    path: ["endDate"],
+    message: "La date de fin doit être postérieure ou égale à la date de début",
+  });
+
+export type SprintInput = z.infer<typeof sprintSchema>;

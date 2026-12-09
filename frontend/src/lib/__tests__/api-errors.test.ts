@@ -17,7 +17,12 @@ describe("apiErrorMessage", () => {
     expect(apiErrorMessage(res(500), { status: 500, error: "Internal Server Error" })).toBe("Erreur HTTP 500");
   });
 
-  it("sans réponse : API injoignable", () => {
-    expect(apiErrorMessage(undefined)).toBe("API injoignable.");
+  it("sans réponse : erreur réseau", () => {
+    expect(apiErrorMessage(undefined)).toMatch(/^Erreur réseau/);
+  });
+
+  it("502 / 504 du relais : API injoignable côté serveur", () => {
+    expect(apiErrorMessage(res(502), { error: "API_UNREACHABLE", message: "API injoignable" })).toMatch(/joindre l'API/);
+    expect(apiErrorMessage(res(504))).toMatch(/joindre l'API/);
   });
 });
