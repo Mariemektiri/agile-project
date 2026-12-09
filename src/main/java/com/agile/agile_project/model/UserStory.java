@@ -2,6 +2,7 @@ package com.agile.agile_project.model;
 
 import com.agile.agile_project.model.enums.MoscowPriority;
 import com.agile.agile_project.model.enums.UserStoryStatus;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 import java.util.List;
@@ -37,6 +38,7 @@ public class UserStory {
     @JoinColumn(name = "sprint_backlog_id")
     private SprintBacklog sprintBacklog;
 
+    @JsonIgnore // cote inverse : evite les cycles JSON
     @OneToMany(mappedBy = "userStory", cascade = CascadeType.ALL)
     private List<Task> tasks;
 

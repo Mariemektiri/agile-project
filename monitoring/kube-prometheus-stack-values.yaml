@@ -1,0 +1,15 @@
+# Valeurs pour le chart prometheus-community/kube-prometheus-stack.
+# Prometheus prend en compte tous les ServiceMonitor du cluster,
+# et pas seulement ceux portant le label "release" du chart.
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+
+# Le sidecar de Grafana charge les ConfigMap portant le label grafana_dashboard=1.
+grafana:
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
