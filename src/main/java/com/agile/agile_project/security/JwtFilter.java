@@ -1,11 +1,14 @@
 package com.agile.agile_project.security;
 
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -43,12 +46,21 @@ public class JwtFilter extends OncePerRequestFilter {
 
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
-            String username = jwtUtil.extractUsername(token);
+            String username;
+            org.springframework.security.core.userdetails.UserDetails userDetails = null;
+            try {
+                username = jwtUtil.extractUsername(token);
+                if (username != null &&
+                        SecurityContextHolder.getContext().getAuthentication() == null) {
+                    userDetails = userDetailsService.loadUserByUsername(username);
+                }
+            } catch (JwtException | IllegalArgumentException | UsernameNotFoundException e) {
+                // Jeton expiré, mal signé, mal formé ou utilisateur supprimé : 401 explicite
+                rejectInvalidToken(response);
+                return;
+            }
 
-            if (username != null &&
-                    SecurityContextHolder.getContext().getAuthentication() == null) {
-
-                var userDetails = userDetailsService.loadUserByUsername(username);
+            if (userDetails != null) {
 
                 if (jwtUtil.validateToken(token, username)) {
                     UsernamePasswordAuthenticationToken auth =
@@ -70,7 +82,12 @@ public class JwtFilter extends OncePerRequestFilter {
 
         chain.doFilter(request, response);
     }
+
+    private void rejectInvalidToken(HttpServletResponse response) throws IOException {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write(
+                "{\"error\":\"INVALID_TOKEN\",\"message\":\"Jeton invalide ou expiré\"}");
+    }
 }
-
-
-
