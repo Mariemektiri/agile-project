@@ -7,9 +7,9 @@ API REST de gestion de projets Agile (Scrum) : epics, user stories, product back
 ## Technologies
 
 - Java 17, Spring Boot, Spring Data JPA, Spring Security
-- MySQL (H2 en mémoire pour les tests)
+- MySQL (Testcontainers pour les tests d'intégration)
 - JWT (jjwt), documentation OpenAPI / Swagger
-- JUnit 5 et Mockito
+- JUnit 5, Mockito et Testcontainers
 - Docker, Docker Compose, GitHub Actions
 - Kubernetes (minikube), Helm, Prometheus, Grafana, Micrometer
 
@@ -194,7 +194,13 @@ Le dashboard se trouve dans Grafana sous le nom « Agile Project API ».
 ./mvnw test
 ```
 
-Les tests utilisent une base H2 en mémoire et ne nécessitent pas MySQL.
+Docker doit être démarré : les tests d'intégration lancent une base MySQL 8.0 jetable avec Testcontainers (`AbstractMySqlIntegrationTest`). Aucune base locale n'est nécessaire.
+
+| Type | Classes | Ce qui est vérifié |
+|------|---------|--------------------|
+| Unitaires | `UserStoryServiceTest`, `MoscowStrategiesTest` | règles du service avec des mocks, stratégies MoSCoW |
+| Intégration services | `UserStoryServiceIntegrationTest`, `TaskServiceIntegrationTest`, `UserServiceIntegrationTest` | services sur MySQL : persistance, règles métier (DONE sans tâche, affectation réservée aux DEV), chiffrement du mot de passe, erreurs « introuvable » |
+| Intégration contrôleurs | `AuthControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest` | requêtes HTTP avec un vrai JWT : inscription et login, droits par rôle, codes HTTP (400, 401, 403, 404), absence du mot de passe dans les réponses |
 
 La couverture est mesurée par JaCoCo pendant `./mvnw verify` ; le rapport HTML est généré dans `target/site/jacoco/index.html`.
 
