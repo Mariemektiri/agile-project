@@ -1,6 +1,6 @@
 # Agile Project — Frontend
 
-Interface web de l'API Agile Project : Next.js 16 (App Router), TypeScript et Tailwind CSS 4. Formulaires avec react-hook-form et zod.
+Interface web de l'API Agile Project : Next.js 16 (App Router), TypeScript et Tailwind CSS 4. Formulaires avec react-hook-form et zod, glisser-déposer avec dnd-kit.
 
 Cette interface permet de :
 
@@ -10,7 +10,8 @@ Cette interface permet de :
 - afficher l'utilisateur connecté et son rôle dans la barre latérale ;
 - consulter les projets, leurs epics et leurs user stories ;
 - créer des projets, des epics et des user stories ;
-- modifier la priorité, la MoSCoW et le statut d'une user story.
+- modifier la priorité, la MoSCoW et le statut d'une user story ;
+- prioriser le backlog d'un projet : filtres, tri, recherche, glisser-déposer et sélecteur MoSCoW.
 
 ## Démarrage
 
@@ -75,6 +76,7 @@ Un « projet » correspond à un **product backlog** de l'API : c'est l'entité 
 | `/projects/[id]` | Détail : les epics avec leurs user stories, puis les stories sans epic | `GET /api/product-backlogs/{id}`, `GET /api/epics`, `GET /api/user-stories` |
 | `/projects/[id]/epics/new` | Création d'un epic (titre, description) | `POST /api/epics` |
 | `/projects/[id]/stories/new` | Création d'une user story (titre, description, critères, epic facultatif), au statut « À faire » | `POST /api/user-stories` |
+| `/projects/[id]/backlog` | Vue Backlog : liste des user stories du projet (voir plus bas) | mêmes lectures que le détail, `PUT /api/user-stories/{id}/priority`, `PUT /api/user-stories/{id}/moscow` |
 | `/projects/[id]/stories/[storyId]/edit` | Modification de la MoSCoW, de la priorité ou du statut | `PUT /api/user-stories/{id}/moscow`, `/priority`, `/status` |
 
 L'API ne propose pas d'endpoint qui filtre les epics ou les stories par projet. La page de détail charge donc les listes complètes, puis garde les éléments dont `productBacklog.id` correspond au projet.
@@ -84,6 +86,21 @@ Chaque page gère trois états :
 - **chargement** : un indicateur s'affiche ;
 - **erreur** : le message de l'API s'affiche avec un bouton « Réessayer ». Une règle métier de l'API (400) est affichée telle quelle, par exemple « Impossible de passer à DONE sans tâches » ;
 - **liste vide** : un message s'affiche, qui indique qui peut créer l'élément.
+
+### Vue Backlog
+
+- **Recherche** : dans le titre, la description et les critères d'acceptation, sans tenir compte de la casse ni des accents.
+- **Filtres** : par statut, par priorité MoSCoW (« Non définie » compris) et par epic (« Sans epic » compris). Les filtres se combinent, et le compteur indique le nombre de stories affichées sur le total.
+- **Tri** : ordre du backlog (priorité croissante), titre, statut ou MoSCoW.
+- **Glisser-déposer** (dnd-kit), à la souris avec la poignée ⠿ ou au clavier (Espace, flèches, Espace) :
+  - l'API n'a pas de champ « ordre ». Le nouvel ordre est donc enregistré dans la **priorité numérique** : les stories sont renumérotées de 1 à n, et un appel `PUT /priority` part pour chaque story dont la priorité change, car l'API n'a pas d'endpoint de mise à jour groupée ;
+  - le glisser-déposer n'est proposé qu'en « Ordre du backlog », sans filtre ni recherche. Sur une liste partielle, la position n'aurait pas de sens.
+- **Sélecteur MoSCoW** (Must, Should, Could, Won't) sur chaque ligne : il appelle `PUT /api/user-stories/{id}/moscow`.
+- **Mise à jour optimiste** :
+  - le changement s'affiche avant la réponse de l'API, et le sélecteur reste verrouillé pendant l'appel ;
+  - si l'API refuse, l'ancienne valeur ou l'ancien ordre revient à l'écran, avec un message d'erreur ;
+  - pour un réordonnancement refusé en partie, les stories déjà modifiées côté API reçoivent à nouveau leur ancienne priorité.
+- **Rôles** : le PO peut glisser-déposer et changer la MoSCoW. Le Scrum Master voit le backlog en lecture seule. Le rôle DEV n'y a pas accès.
 
 ### Validation des formulaires
 
@@ -107,7 +124,7 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 
 ## Tests
 
-`npm test` lance 47 tests Vitest :
+`npm test` lance 60 tests Vitest :
 
 - `src/lib/__tests__/session.test.ts` : décodage du JWT et expiration ;
 - `src/lib/__tests__/api.test.ts` :
@@ -119,11 +136,13 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 - `src/lib/__tests__/permissions.test.ts` : droits par rôle ;
 - `src/lib/__tests__/schemas.test.ts` : validation des formulaires et corps envoyé pour une user story ;
 - `src/lib/__tests__/api-errors.test.ts` : messages d'erreur ;
-- `src/lib/__tests__/project-data.test.ts` : filtrage des epics et des stories d'un projet.
+- `src/lib/__tests__/project-data.test.ts` : filtrage des epics et des stories d'un projet ;
+- `src/lib/__tests__/backlog.test.ts` : recherche, filtres, tris, calcul du réordonnancement et mise à jour MoSCoW optimiste.
 
 ## Limites
 
 - L'API ne propose aucune modification du nom d'un projet, d'un epic, ni du titre, de la description ou des critères d'une user story. Seules la priorité, la MoSCoW et le statut d'une story sont modifiables.
+- L'ordre du backlog et la MoSCoW partagent le même champ `priority` de l'API. Choisir une MoSCoW fixe la priorité à 1, 2, 3 ou 4, ce qui peut déplacer la story dans l'ordre du backlog ou la mettre à égalité avec une autre. À égalité, la story la plus ancienne passe en premier.
 - Le rôle DEV n'a accès à aucun projet : l'API lui renvoie `403` sur les product backlogs, les epics et les user stories.
 - Un projet inexistant (`/projects/999`) affiche « Erreur HTTP 500 », parce que l'API répond `500` au lieu de `404`.
 - L'API répond `500`, et non `401`, à un jeton expiré ou invalide. Le relais vérifie lui-même l'expiration avant d'appeler l'API. En revanche, un jeton dont la signature est fausse mais qui n'est pas expiré obtient toujours ce `500` de l'API.
