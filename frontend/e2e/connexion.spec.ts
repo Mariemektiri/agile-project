@@ -1,4 +1,4 @@
-import { expect, loginAs, PASSWORD, test } from "./fixtures";
+import { expect, loginAs, openLogin, PASSWORD, test } from "./fixtures";
 
 test.describe("Connexion", () => {
   test("une page protégée renvoie vers la connexion", async ({ page }) => {
@@ -8,7 +8,7 @@ test.describe("Connexion", () => {
   });
 
   test("mauvais mot de passe : message d'erreur, nom conservé", async ({ page, scenario }) => {
-    await page.goto("/login");
+    await openLogin(page);
     await page.getByLabel("Nom d'utilisateur").fill(scenario.users.PO);
     await page.getByLabel("Mot de passe").fill(`${PASSWORD}-faux`);
     await page.getByRole("button", { name: "Se connecter" }).click();
@@ -18,7 +18,7 @@ test.describe("Connexion", () => {
   });
 
   test("connexion au clavier, redirection selon le rôle, puis déconnexion", async ({ page, scenario }) => {
-    await page.goto("/login");
+    await openLogin(page);
     await page.keyboard.press("Tab");
     await expect(page.getByLabel("Nom d'utilisateur")).toBeFocused();
     await page.keyboard.type(scenario.users.PO);

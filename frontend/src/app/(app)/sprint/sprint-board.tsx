@@ -67,7 +67,7 @@ function TaskCard({
             {...attributes}
             {...listeners}
             aria-label={`Déplacer la tâche « ${task.title} »`}
-            className="cursor-grab touch-none px-1 text-slate-400 hover:text-slate-700 active:cursor-grabbing"
+            className="cursor-grab touch-none px-1 text-slate-500 hover:text-slate-700 active:cursor-grabbing"
           >
             ⠿
           </button>
@@ -113,7 +113,7 @@ function Column({ status, tasks, children }: { status: TaskStatus; tasks: Task[]
         {COLUMN_LABELS[status]}
         <span className="rounded-full bg-white px-2 text-sm font-normal text-slate-600">{tasks.length}</span>
       </h3>
-      {tasks.length === 0 ? <p className="py-4 text-center text-sm text-slate-400">Aucune tâche</p> : children}
+      {tasks.length === 0 ? <p className="py-4 text-center text-sm text-slate-600">Aucune tâche</p> : children}
     </section>
   );
 }

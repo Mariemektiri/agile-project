@@ -25,9 +25,11 @@ async function register(username: string, role: Role): Promise<string> {
   return call<string>("POST", "/api/auth/login", undefined, { username, password: PASSWORD });
 }
 
-const isoDay = (offset: number) => {
-  const d = new Date(Date.now() + offset * 86_400_000);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Ajoute des jours à une date AAAA-MM-JJ (calcul en UTC, sans effet de fuseau). */
+const addDays = (iso: string, days: number) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
 };
 
 export type Scenario = {
@@ -46,7 +48,11 @@ export type Scenario = {
  * PO -> product backlog et story ; SM -> sprint (commencé aujourd'hui), sprint backlog, affectation ;
  * DEV -> tâche « À faire » rattachée à la story et au sprint backlog.
  */
-export async function createScenario(): Promise<Scenario> {
+/**
+ * today : date du jour telle que la voit le navigateur (celle qu'utilise l'application pour trouver
+ * le sprint en cours). Node et Chrome peuvent ne pas être d'accord autour de minuit selon le fuseau.
+ */
+export async function createScenario(today: string): Promise<Scenario> {
   const stamp = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
   const users = { PO: `e2e_po_${stamp}`, SCRUM_MASTER: `e2e_sm_${stamp}`, DEV: `e2e_dev_${stamp}` };
   const tokens = {
@@ -60,8 +66,8 @@ export async function createScenario(): Promise<Scenario> {
   const sprintName = `Sprint e2e ${stamp}`;
   const sprint = await call<{ id: number }>("POST", "/api/sprints", tokens.SCRUM_MASTER, {
     name: sprintName,
-    startDate: isoDay(0),
-    endDate: isoDay(13),
+    startDate: today,
+    endDate: addDays(today, 13),
   });
   const sprintBacklog = await call<{ id: number }>("POST", "/api/sprint-backlogs", tokens.SCRUM_MASTER, {
     name: `Sprint backlog ${stamp}`,
@@ -92,9 +98,18 @@ export async function taskStatus(token: string, taskId: number): Promise<string 
   return tasks.find((t) => t.id === taskId)?.status;
 }
 
+/**
+ * Ouvre /login et attend le formulaire définitif : pendant le streaming, Next.js garde un
+ * instant le formulaire de repli (Suspense) à côté du vrai ; une saisie à ce moment serait perdue.
+ */
+export async function openLogin(page: Page) {
+  await page.goto("/login");
+  await expect(page.getByLabel("Nom d'utilisateur")).toHaveCount(1);
+}
+
 /** Connexion par le formulaire, comme un utilisateur. */
 export async function loginAs(page: Page, username: string) {
-  await page.goto("/login");
+  await openLogin(page);
   await page.getByLabel("Nom d'utilisateur").fill(username);
   await page.getByLabel("Mot de passe").fill(PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
@@ -103,8 +118,12 @@ export async function loginAs(page: Page, username: string) {
 
 export const test = base.extend<{ scenario: Scenario }>({
   // Le paramètre n'est pas nommé « use » : la règle react-hooks le prendrait pour le hook React.
-  scenario: async ({}, provide) => {
-    await provide(await createScenario());
+  scenario: async ({ page }, provide) => {
+    const today = await page.evaluate(() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    });
+    await provide(await createScenario(today));
   },
 });
 export { expect };

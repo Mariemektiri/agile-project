@@ -9,7 +9,7 @@ async function CurrentUser() {
   const session = await getSession();
   if (!session) return null;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 md:flex-col md:items-start md:gap-3">
       <div>
         <p className="font-medium" data-testid="sidebar-username">{session.username}</p>
         <p className="text-sm text-slate-400" data-testid="sidebar-role">
@@ -27,9 +27,12 @@ async function CurrentUser() {
 
 export function Sidebar() {
   return (
-    <aside className="flex w-60 shrink-0 flex-col justify-between bg-slate-900 p-5 text-white">
-      <nav className="flex flex-col gap-2">
-        <Link href="/" className="mb-4 text-lg font-semibold">
+    <aside className="flex w-full shrink-0 flex-col gap-3 bg-slate-900 p-4 text-white md:w-60 md:justify-between md:p-5">
+      <nav
+        aria-label="Navigation principale"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2 md:flex-col md:items-start md:gap-2"
+      >
+        <Link href="/" className="text-lg font-semibold md:mb-4">
           Agile Project
         </Link>
         <Suspense>

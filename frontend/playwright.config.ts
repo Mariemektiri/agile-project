@@ -29,7 +29,9 @@ export default defineConfig({
   webServer: {
     command: `npm run build && npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}/login`,
-    reuseExistingServer: !process.env.CI,
+    // Jamais de réutilisation : un ancien serveur servirait un build périmé (fichiers en 500).
+    // Si le port 3100 est déjà pris, Playwright s'arrête avec une erreur explicite.
+    reuseExistingServer: false,
     timeout: 300_000,
   },
 });
