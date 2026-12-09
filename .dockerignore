@@ -3,3 +3,5 @@ target/
 .idea/
 *.iml
 HELP.md
+# le frontend a son propre build ; inutile dans le contexte de l'image API
+frontend/
