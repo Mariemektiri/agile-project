@@ -1,0 +1,41 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const login = vi.fn();
+vi.mock("../actions", () => ({ login: (...args: unknown[]) => login(...args) }));
+
+import { LoginForm } from "./login-form";
+
+describe("LoginForm", () => {
+  beforeEach(() => login.mockReset());
+
+  it("champs étiquetés, avec l'autocomplétion attendue", () => {
+    render(<LoginForm expired={false} />);
+    expect(screen.getByLabelText("Nom d'utilisateur")).toHaveAttribute("autocomplete", "username");
+    expect(screen.getByLabelText("Mot de passe")).toHaveAttribute("type", "password");
+  });
+
+  it("signale une session expirée", () => {
+    render(<LoginForm expired />);
+    expect(screen.getByText(/session a expiré/)).toBeInTheDocument();
+  });
+
+  it("envoie les identifiants au clavier et affiche l'erreur renvoyée", async () => {
+    login.mockResolvedValue({ error: "Identifiants invalides.", username: "alice" });
+    render(<LoginForm expired={false} />);
+
+    const user = userEvent.setup();
+    await user.tab();
+    await user.keyboard("alice");
+    await user.tab();
+    await user.keyboard("mauvais{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Identifiants invalides.");
+    const formData = login.mock.calls[0][1] as FormData;
+    expect(formData.get("username")).toBe("alice");
+    expect(formData.get("password")).toBe("mauvais");
+    // Le nom saisi est conservé après l'erreur
+    expect(screen.getByLabelText("Nom d'utilisateur")).toHaveValue("alice");
+  });
+});
