@@ -23,6 +23,9 @@ services:
       DB_URL: jdbc:mysql://db:3306/agile_db?allowPublicKeyRetrieval=true&useSSL=false
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:-changeme}
+      # Generation de user stories : cle lue depuis l'environnement du poste, jamais ecrite ici
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      STORY_GENERATION_FALLBACK_ENABLED: ${STORY_GENERATION_FALLBACK_ENABLED:-false}
     ports:
       - "8080:8080"
       - "8081:8081"
