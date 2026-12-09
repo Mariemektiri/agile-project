@@ -2,52 +2,98 @@
 
 [![CI](https://github.com/Mariemektiri/agile-project/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Mariemektiri/agile-project/actions/workflows/ci.yml)
 
-API REST de gestion de projets Agile (Scrum) : epics, user stories, product backlog, sprint backlog, sprints et tâches, avec authentification JWT et contrôle d'accès par rôles.
+API REST de gestion de projets Agile (Scrum) : epics, user stories, product backlog, sprint backlog, sprints et tâches, avec authentification JWT et contrôle d'accès par rôles. L'application se lance avec Docker Compose ou sur Kubernetes, expose des métriques Prometheus visualisées dans Grafana, et peut proposer des user stories à partir d'une description libre grâce à un LLM.
 
-## Technologies
+## Sommaire
 
-- Java 17, Spring Boot, Spring Data JPA, Spring Security
-- MySQL (Testcontainers pour les tests d'intégration)
-- JWT (jjwt), documentation OpenAPI / Swagger
-- JUnit 5, Mockito et Testcontainers
-- Docker, Docker Compose, GitHub Actions
-- Kubernetes (minikube), Helm, Prometheus, Grafana, Micrometer
+- [Présentation](#présentation)
+- [Architecture](#architecture)
+- [Stack technique](#stack-technique)
+- [Démarrage](#démarrage)
+- [Génération de user stories](#génération-de-user-stories)
+- [Déploiement Kubernetes](#déploiement-kubernetes)
+- [Monitoring](#monitoring)
+- [Tests](#tests)
+- [Intégration continue](#intégration-continue)
+- [Limites connues](#limites-connues)
+
+## Présentation
+
+### Rôles
+
+| Rôle | Description |
+|------|-------------|
+| `PO` | Product Owner : crée le product backlog, les epics et les user stories |
+| `SCRUM_MASTER` | Gère les sprints, les utilisateurs et l'affectation des tâches |
+| `DEV` | Développeur : crée les tâches et met à jour leur statut |
+
+### Règles métier
+
+- Une user story ne peut pas passer à `DONE` si elle n'a aucune tâche (réponse `400`).
+- Une tâche ne peut être affectée qu'à un utilisateur de rôle `DEV` (réponse `400`).
+- Le mot de passe est chiffré (BCrypt) et n'apparaît jamais dans les réponses.
+
+### Endpoints principaux
+
+| Ressource | Chemin |
+|-----------|--------|
+| Authentification | `POST /api/auth/register`, `POST /api/auth/login` (renvoie le JWT) |
+| Utilisateurs | `/api/users` |
+| Epics | `/api/epics` |
+| Product backlogs | `/api/product-backlogs` |
+| Sprint backlogs | `/api/sprint-backlogs` |
+| Sprints | `/api/sprints` |
+| User stories | `/api/user-stories` (dont `PUT /{id}/status`, `/priority`, `/moscow`, `/assign-to-sprint`, et `POST /generate`) |
+| Tâches | `/api/tasks` (dont `PUT /{taskId}/assign/{devId}` et `/{id}/status`) |
+
+Les appels (sauf inscription et login) demandent l'en-tête `Authorization: Bearer <jwt>`. La documentation interactive est servie par Swagger UI sur `/swagger-ui/index.html` :
+
+![Swagger UI](docs/screenshots/swagger-ui.png)
 
 ## Architecture
 
-Architecture en couches : `controller` → `service` → `repository`, avec des DTO pour les échanges et une gestion centralisée des erreurs (`GlobalExceptionHandler`).
+```mermaid
+flowchart LR
+    client([Client HTTP]) --> ingress[Ingress nginx<br/>agile.local]
+    subgraph cluster[Cluster Kubernetes]
+        ingress --> svc[Service agile-api<br/>port 80]
+        svc --> api
+        subgraph api[Pod agile-api - Spring Boot]
+            direction TB
+            sec[Filtre JWT<br/>Spring Security] --> ctrl[Contrôleurs REST]
+            ctrl --> srv[Services]
+            srv --> repo[Repositories JPA]
+        end
+        repo --> mysql[(MySQL 8.0<br/>StatefulSet + volume 1 Gi)]
+        prom[Prometheus] -- scrape :8081/actuator/prometheus --> api
+        graf[Grafana] --> prom
+    end
+    srv -. optionnel .-> llm[API de LLM<br/>génération de stories]
+    gha[GitHub Actions] -- image par commit --> ghcr[(ghcr.io)]
+```
+
+L'application suit une architecture en couches : `controller` → `service` → `repository`, avec des DTO pour certains échanges et une gestion centralisée des erreurs (`GlobalExceptionHandler`). Les endpoints Actuator (santé, métriques) sont servis sur un port dédié, `8081`, qui n'est pas routé par l'Ingress.
 
 Deux patrons de conception sont utilisés :
 
 - **Strategy** (`strategy/moscow`) : la priorisation MoSCoW (MUST, SHOULD, COULD, WONT) est appliquée par une stratégie dédiée à chaque niveau.
 - **Observer** (`event` et `observer`) : un événement est publié à chaque changement de statut d'une user story, et des observateurs réagissent.
 
-Règle métier : une user story ne peut pas passer à `DONE` si elle n'a aucune tâche.
+## Stack technique
 
-## Rôles
+| Domaine | Outils |
+|---------|--------|
+| Langage et framework | Java 17, Spring Boot 4.0.1 (Web MVC, Data JPA, Security, Validation, Actuator) |
+| Base de données | MySQL 8.0 |
+| Sécurité | JWT (jjwt 0.11.5), BCrypt |
+| Documentation d'API | springdoc-openapi 3.0.3 (Swagger UI) |
+| Génération de stories | SDK Java officiel d'Anthropic 3.16.0 |
+| Observabilité | Micrometer, Prometheus, Grafana (chart Helm `kube-prometheus-stack`) |
+| Tests | JUnit 5, Mockito, Testcontainers 2.0.3, JaCoCo 0.8.14 |
+| Conteneurs et déploiement | Docker, Docker Compose, Kubernetes (minikube), Kustomize, Helm |
+| CI/CD | GitHub Actions, GitHub Container Registry (ghcr.io) |
 
-| Rôle | Description |
-|------|-------------|
-| `PO` | Product Owner : crée le product backlog et les user stories |
-| `SCRUM_MASTER` | Gère les sprints et les utilisateurs |
-| `DEV` | Développeur : crée et met à jour les tâches |
-
-## Endpoints principaux
-
-| Ressource | Chemin |
-|-----------|--------|
-| Authentification | `POST /api/auth/register`, `POST /api/auth/login` |
-| Utilisateurs | `/api/users` |
-| Epics | `/api/epics` |
-| Product backlogs | `/api/product-backlogs` |
-| Sprint backlogs | `/api/sprint-backlogs` |
-| Sprints | `/api/sprints` |
-| User stories | `/api/user-stories` (dont `PUT /{id}/status`, `/priority`, `/moscow`, `/assign-to-sprint`) |
-| Tâches | `/api/tasks` (dont `PUT /{taskId}/assign/{devId}` et `/{id}/status`) |
-
-La documentation interactive est disponible sur `http://localhost:8080/swagger-ui/index.html`.
-
-## Lancer le projet
+## Démarrage
 
 ### Avec Docker Compose
 
@@ -55,7 +101,7 @@ La documentation interactive est disponible sur `http://localhost:8080/swagger-u
 docker compose up --build
 ```
 
-Le mot de passe MySQL se définit avec la variable `DB_PASSWORD` (valeur par défaut : `changeme`) :
+L'API écoute sur `http://localhost:8080` et Actuator sur `http://localhost:8081`. Le mot de passe MySQL se définit avec `DB_PASSWORD` (valeur par défaut : `changeme`) :
 
 ```bash
 DB_PASSWORD=monMotDePasse docker compose up --build
@@ -70,12 +116,23 @@ Il faut un serveur MySQL. La connexion se configure par variables d'environnemen
 | `DB_URL` | `jdbc:mysql://localhost:3306/agile_db?createDatabaseIfNotExist=true` |
 | `DB_USERNAME` | `root` |
 | `DB_PASSWORD` | (vide) |
+| `MANAGEMENT_PORT` | `8081` |
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-## Génération de user stories (LLM)
+### Premier appel
+
+```bash
+# Inscription puis login (le login renvoie le JWT)
+curl -X POST http://localhost:8080/api/auth/register -H "Content-Type: application/json" \
+  -d '{"username":"alice","email":"alice@example.com","password":"motdepasse","role":"PO"}'
+curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" \
+  -d '{"username":"alice","password":"motdepasse"}'
+```
+
+## Génération de user stories
 
 `POST /api/user-stories/generate` (rôle `PO`) propose des user stories à partir d'une description libre :
 
@@ -97,10 +154,8 @@ Configuration, uniquement par variables d'environnement (aucune clé dans le dé
 | `STORY_GENERATION_MODEL` | `claude-opus-5-5` | modèle utilisé |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | URL de l'API |
 | `STORY_GENERATION_TIMEOUT_SECONDS` | `120` | délai maximal d'un appel |
-| `STORY_GENERATION_MAX_DESCRIPTION_LENGTH` | `4000` | longueur maximale de la description (au-delà : 400) |
+| `STORY_GENERATION_MAX_DESCRIPTION_LENGTH` | `4000` | longueur maximale de la description (au-delà : `400`) |
 | `STORY_GENERATION_FALLBACK_ENABLED` | `false` | active le mode de secours |
-
-Comportement :
 
 | Situation | Réponse |
 |-----------|---------|
@@ -117,8 +172,6 @@ Avec Docker Compose, les variables `ANTHROPIC_API_KEY` et `STORY_GENERATION_FALL
 ```bash
 STORY_GENERATION_FALLBACK_ENABLED=true docker compose up --build
 ```
-
-Les tests n'appellent jamais l'API réelle : `AnthropicUserStoryGeneratorTest` fait parler le client contre un faux serveur HTTP local, les autres tests utilisent un générateur simulé.
 
 ## Déploiement Kubernetes
 
@@ -162,6 +215,16 @@ kubectl -n agile-project rollout status deployment/agile-api --timeout=400s
 kubectl -n agile-project get pods
 ```
 
+Pour déployer une nouvelle version de l'image :
+
+```bash
+docker build -t agile-project:1.0 .
+minikube image load --overwrite=true agile-project:1.0
+kubectl -n agile-project rollout restart deployment/agile-api
+```
+
+![kubectl get pods](docs/screenshots/kubectl-get-pods.png)
+
 ### Vérifier que l'API répond
 
 Via l'Ingress, depuis le nœud minikube :
@@ -178,20 +241,18 @@ kubectl -n agile-project port-forward svc/agile-api 18080:80 18081:8081
 curl http://localhost:18081/actuator/health
 ```
 
-Swagger est alors disponible sur `http://localhost:18080/swagger-ui/index.html`.
+Swagger UI est alors disponible sur `http://localhost:18080/swagger-ui/index.html`.
 
-## Santé et métriques
+## Monitoring
 
-Les endpoints Actuator sont servis sur un port dédié, `8081` (variable `MANAGEMENT_PORT`), distinct du port de l'API (`8080`) :
+### Santé et métriques
 
-| Endpoint | Contenu |
-|----------|---------|
-| `GET :8081/actuator/health` | état de l'application et de la base (utilisé par les sondes Kubernetes) |
-| `GET :8081/actuator/prometheus` | métriques Micrometer au format Prometheus (requêtes HTTP avec histogramme de latence, mémoire JVM, pool de connexions HikariCP…) |
+| Endpoint (port `8081`) | Contenu |
+|------------------------|---------|
+| `GET /actuator/health` | état de l'application et de la base (utilisé par les sondes Kubernetes) |
+| `GET /actuator/prometheus` | métriques Micrometer au format Prometheus : requêtes HTTP avec histogramme de latence, mémoire JVM, pool de connexions HikariCP… |
 
-En Kubernetes, ce port est exposé par le Service `agile-api` (port `management`) mais n'est pas routé par l'Ingress.
-
-## Monitoring (Prometheus et Grafana)
+### Prometheus et Grafana
 
 Le dossier `monitoring/` contient :
 
@@ -201,7 +262,7 @@ Le dossier `monitoring/` contient :
 | `servicemonitor.yaml` | fait scraper `/actuator/prometheus` (port `management`) toutes les 15 s |
 | `grafana-dashboard.json` | dashboard « Agile Project API » : requêtes par seconde, latence (p95 et moyenne), erreurs 5xx par seconde, mémoire JVM |
 
-Installation, après le déploiement de l'API ci-dessus (prérequis : `helm`) :
+Installation, après le déploiement de l'API (prérequis : `helm`) :
 
 ```bash
 # 1. Installer kube-prometheus-stack
@@ -231,24 +292,27 @@ kubectl -n monitoring port-forward svc/monitoring-grafana 13000:80
 kubectl -n monitoring get secret monitoring-grafana -o jsonpath="{.data.admin-password}" | base64 -d
 ```
 
-Le dashboard se trouve dans Grafana sous le nom « Agile Project API ».
+Dashboard « Agile Project API » pendant un trafic de test (lectures, créations de stories, appels en erreur volontaires : `500` sur un sprint inexistant, `503` sur la génération sans clé) :
+
+![Dashboard Grafana](docs/screenshots/grafana-dashboard.png)
 
 ## Tests
 
 ```bash
-./mvnw test
+./mvnw test      # tests
+./mvnw verify    # tests + rapport de couverture JaCoCo (target/site/jacoco/index.html)
 ```
 
-Docker doit être démarré : les tests d'intégration lancent une base MySQL 8.0 jetable avec Testcontainers (`AbstractMySqlIntegrationTest`). Aucune base locale n'est nécessaire.
+Docker doit être démarré : les tests d'intégration lancent une base MySQL 8.0 jetable avec Testcontainers (`AbstractMySqlIntegrationTest`). Aucune base locale n'est nécessaire. Les tests n'appellent jamais l'API de LLM réelle.
 
 | Type | Classes | Ce qui est vérifié |
 |------|---------|--------------------|
 | Unitaires | `UserStoryServiceTest`, `MoscowStrategiesTest` | règles du service avec des mocks, stratégies MoSCoW |
-| Intégration services | `UserStoryServiceIntegrationTest`, `TaskServiceIntegrationTest`, `UserServiceIntegrationTest` | services sur MySQL : persistance, règles métier (DONE sans tâche, affectation réservée aux DEV), chiffrement du mot de passe, erreurs « introuvable » |
-| Génération de stories | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `UserStoryGenerationControllerIntegrationTest` | validation, mode de secours, requête envoyée et lecture de la réponse (faux serveur HTTP), refus, réponse tronquée, erreur d'API, droits et codes HTTP, rien d'enregistré |
+| Intégration services | `UserStoryServiceIntegrationTest`, `TaskServiceIntegrationTest`, `UserServiceIntegrationTest` | services sur MySQL : persistance, règles métier, chiffrement du mot de passe, erreurs « introuvable » |
 | Intégration contrôleurs | `AuthControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest` | requêtes HTTP avec un vrai JWT : inscription et login, droits par rôle, codes HTTP (400, 401, 403, 404), absence du mot de passe dans les réponses |
+| Génération de stories | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `UserStoryGenerationControllerIntegrationTest` | validation, mode de secours, requête envoyée et lecture de la réponse (faux serveur HTTP local), refus, réponse tronquée, erreur d'API, droits et codes HTTP, rien d'enregistré |
 
-La couverture est mesurée par JaCoCo pendant `./mvnw verify` ; le rapport HTML est généré dans `target/site/jacoco/index.html`.
+Dernière exécution : 52 tests, 0 échec ; couverture JaCoCo de 63,1 % des lignes (483/765) et 67,2 % des branches (43/64).
 
 ## Intégration continue
 
@@ -261,3 +325,14 @@ Le workflow `.github/workflows/ci.yml` contient trois jobs :
 | `deploy` | lancement manuel (`workflow_dispatch`) ou tag `v*` | crée un cluster kind éphémère dans le runner, y déploie `k8s/` avec l'image du commit, attend que MySQL et l'API soient prêts puis appelle `/actuator/health` |
 
 Le job `deploy` vérifie que le déploiement Kubernetes fonctionne ; il ne déploie pas sur un cluster permanent. Les mots de passe du Secret y sont générés aléatoirement à chaque exécution.
+
+Run du workflow sur `master` après le merge de la pull request #3 (le job `deploy` est ignoré sur un simple push, comme prévu) :
+
+![Pipeline GitHub Actions](docs/screenshots/github-actions.png)
+
+## Limites connues
+
+- Les exceptions « introuvable » des tâches, sprints, epics et backlogs ne sont pas encore gérées : elles renvoient `500` au lieu de `404`.
+- Le nom d'utilisateur n'est pas unique en base : une deuxième inscription avec le même nom est acceptée, puis le login de cet utilisateur échoue.
+- La clé de signature des JWT est écrite dans le code (`JwtUtil`) au lieu d'être fournie par l'environnement.
+- Les manifestes Kubernetes ne transmettent pas encore `ANTHROPIC_API_KEY` à l'API : sur le cluster, la génération répond `503` (ou utilise le mode de secours s'il est activé).
