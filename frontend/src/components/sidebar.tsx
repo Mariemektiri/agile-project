@@ -31,8 +31,8 @@ export function Sidebar() {
         <Link href="/" className="mb-4 text-lg font-semibold">
           Agile Project
         </Link>
-        <Link href="/" className="text-slate-300 hover:text-white">
-          Product backlogs
+        <Link href="/projects" className="text-slate-300 hover:text-white">
+          Projets
         </Link>
       </nav>
       <Suspense fallback={<p className="text-sm text-slate-400">Chargement…</p>}>

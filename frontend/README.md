@@ -1,14 +1,16 @@
 # Agile Project — Frontend
 
-Interface web de l'API Agile Project : Next.js 16 (App Router), TypeScript et Tailwind CSS 4.
+Interface web de l'API Agile Project : Next.js 16 (App Router), TypeScript et Tailwind CSS 4. Formulaires avec react-hook-form et zod.
 
-Pour l'instant, cette interface sait faire :
+Cette interface permet de :
 
 - se connecter avec un compte de l'API ;
 - garder la session dans un cookie httpOnly ;
 - protéger les pages ;
 - afficher l'utilisateur connecté et son rôle dans la barre latérale ;
-- lister les product backlogs à travers le client API typé.
+- consulter les projets, leurs epics et leurs user stories ;
+- créer des projets, des epics et des user stories ;
+- modifier la priorité, la MoSCoW et le statut d'une user story.
 
 ## Démarrage
 
@@ -62,9 +64,50 @@ Navigateur ──(cookie httpOnly agile_session)──▶ Next.js ──(Authori
 
 Les claims sont décodés sans vérifier la signature. Ce décodage sert seulement à l'affichage et aux redirections. C'est l'API qui vérifie le jeton à chaque appel.
 
+## Pages
+
+Un « projet » correspond à un **product backlog** de l'API : c'est l'entité qui regroupe les epics et les user stories.
+
+| Page | Contenu | Appels API |
+|---|---|---|
+| `/projects` | Liste des projets | `GET /api/product-backlogs` |
+| `/projects/new` | Création d'un projet (nom) | `POST /api/product-backlogs` |
+| `/projects/[id]` | Détail : les epics avec leurs user stories, puis les stories sans epic | `GET /api/product-backlogs/{id}`, `GET /api/epics`, `GET /api/user-stories` |
+| `/projects/[id]/epics/new` | Création d'un epic (titre, description) | `POST /api/epics` |
+| `/projects/[id]/stories/new` | Création d'une user story (titre, description, critères, epic facultatif), au statut « À faire » | `POST /api/user-stories` |
+| `/projects/[id]/stories/[storyId]/edit` | Modification de la MoSCoW, de la priorité ou du statut | `PUT /api/user-stories/{id}/moscow`, `/priority`, `/status` |
+
+L'API ne propose pas d'endpoint qui filtre les epics ou les stories par projet. La page de détail charge donc les listes complètes, puis garde les éléments dont `productBacklog.id` correspond au projet.
+
+Chaque page gère trois états :
+
+- **chargement** : un indicateur s'affiche ;
+- **erreur** : le message de l'API s'affiche avec un bouton « Réessayer ». Une règle métier de l'API (400) est affichée telle quelle, par exemple « Impossible de passer à DONE sans tâches » ;
+- **liste vide** : un message s'affiche, qui indique qui peut créer l'élément.
+
+### Validation des formulaires
+
+Les schémas zod sont dans `src/lib/schemas.ts` :
+
+- les champs texte sont limités à 255 caractères, la taille des colonnes `VARCHAR(255)` de l'API ;
+- le nom du projet et les titres sont obligatoires ;
+- la priorité doit être un entier supérieur ou égal à 1 ;
+- la MoSCoW et le statut se limitent aux valeurs des enums de l'API.
+
+### Droits par rôle
+
+Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API, dans `src/lib/permissions.ts`. L'interface masque les actions interdites. Si l'utilisateur ouvre directement l'URL d'une page interdite, un message s'affiche à la place du formulaire.
+
+| Action | PO | Scrum Master | DEV |
+|---|:-:|:-:|:-:|
+| Voir les projets, epics et user stories | ✅ | ✅ | ❌ |
+| Créer un projet, un epic, une user story | ✅ | ❌ | ❌ |
+| Modifier la MoSCoW ou la priorité d'une story | ✅ | ❌ | ❌ |
+| Modifier le statut d'une story | ❌ | ✅ | ❌ |
+
 ## Tests
 
-`npm test` lance 29 tests Vitest :
+`npm test` lance 47 tests Vitest :
 
 - `src/lib/__tests__/session.test.ts` : décodage du JWT et expiration ;
 - `src/lib/__tests__/api.test.ts` :
@@ -72,9 +115,15 @@ Les claims sont décodés sans vérifier la signature. Ce décodage sert seuleme
   - appel de `onUnauthorized` sur une réponse `401`, mais pas sur une réponse `403` ;
   - lecture de `NEXT_PUBLIC_API_URL` ;
 - `src/lib/__tests__/backend-proxy.test.ts` : réponse `401` sans session ou avec une session expirée, transmission de la requête avec le Bearer, refus des chemins hors `/api` ;
-- `src/proxy.test.ts` : redirections de protection des pages.
+- `src/proxy.test.ts` : redirections de protection des pages ;
+- `src/lib/__tests__/permissions.test.ts` : droits par rôle ;
+- `src/lib/__tests__/schemas.test.ts` : validation des formulaires et corps envoyé pour une user story ;
+- `src/lib/__tests__/api-errors.test.ts` : messages d'erreur ;
+- `src/lib/__tests__/project-data.test.ts` : filtrage des epics et des stories d'un projet.
 
 ## Limites
 
-- Le rôle DEV reçoit `403` sur `GET /api/product-backlogs`, à cause du `@PreAuthorize` de l'API. La page affiche alors « Accès refusé pour votre rôle. »
+- L'API ne propose aucune modification du nom d'un projet, d'un epic, ni du titre, de la description ou des critères d'une user story. Seules la priorité, la MoSCoW et le statut d'une story sont modifiables.
+- Le rôle DEV n'a accès à aucun projet : l'API lui renvoie `403` sur les product backlogs, les epics et les user stories.
+- Un projet inexistant (`/projects/999`) affiche « Erreur HTTP 500 », parce que l'API répond `500` au lieu de `404`.
 - L'API répond `500`, et non `401`, à un jeton expiré ou invalide. Le relais vérifie lui-même l'expiration avant d'appeler l'API. En revanche, un jeton dont la signature est fausse mais qui n'est pas expiré obtient toujours ce `500` de l'API.
