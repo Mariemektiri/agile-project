@@ -1,0 +1,62 @@
+import { describe, expect, it, vi } from "vitest";
+import { buildUpstreamUrl, forwardToApi } from "../backend-proxy";
+import { fakeJwt, nowSeconds } from "./jwt";
+
+const API = "http://api.test";
+const validToken = fakeJwt({ sub: "alice", role: "PO", exp: nowSeconds() + 3600 });
+
+function upstream(status = 200, body = "[]") {
+  return vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
+    new Response(body, { status, headers: { "Content-Type": "application/json" } }),
+  );
+}
+
+describe("buildUpstreamUrl", () => {
+  it("relaie les chemins /api avec la query string", () => {
+    expect(buildUpstreamUrl(API, ["api", "user-stories", "3"], "?x=1")).toBe(
+      "http://api.test/api/user-stories/3?x=1",
+    );
+  });
+
+  it.each([[["actuator", "prometheus"]], [["v3", "api-docs"]], [["api", "..", "actuator"]]])(
+    "refuse %j",
+    (segments) => {
+      expect(buildUpstreamUrl(API, segments, "")).toBeNull();
+    },
+  );
+});
+
+describe("forwardToApi", () => {
+  it("répond 401 sans appeler l'API si le cookie est absent", async () => {
+    const fetchImpl = upstream();
+    const res = await forwardToApi(new Request("http://front/backend/api/epics"), ["api", "epics"], undefined, API, fetchImpl);
+    expect(res.status).toBe(401);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("répond 401 si le jeton est expiré", async () => {
+    const expired = fakeJwt({ sub: "alice", role: "PO", exp: nowSeconds() - 10 });
+    const fetchImpl = upstream();
+    const res = await forwardToApi(new Request("http://front/backend/api/epics"), ["api", "epics"], expired, API, fetchImpl);
+    expect(res.status).toBe(401);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("ajoute le Bearer et transmet méthode, corps et statut", async () => {
+    const fetchImpl = upstream(201, '{"id":1}');
+    const req = new Request("http://front/backend/api/epics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: '{"title":"E1"}',
+    });
+    const res = await forwardToApi(req, ["api", "epics"], validToken, API, fetchImpl);
+
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe("http://api.test/api/epics");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe('{"title":"E1"}');
+    expect(new Headers(init.headers).get("Authorization")).toBe(`Bearer ${validToken}`);
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ id: 1 });
+  });
+});
