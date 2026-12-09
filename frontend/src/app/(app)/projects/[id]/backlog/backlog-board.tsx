@@ -19,7 +19,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { api } from "@/lib/api";
-import { apiErrorMessage } from "@/lib/api-errors";
+import { apiErrorMessage, NETWORK_ERROR } from "@/lib/api-errors";
 import {
   canReorderView,
   EMPTY_FILTERS,
@@ -175,7 +175,7 @@ export function BacklogBoard({
       }
     } catch {
       setStories((list) => replaceStory(list, story));
-      setError("MoSCoW non enregistrée : API injoignable.");
+      setError(`MoSCoW non enregistrée : ${NETWORK_ERROR}`);
     } finally {
       setBusy(story.id!, false);
     }

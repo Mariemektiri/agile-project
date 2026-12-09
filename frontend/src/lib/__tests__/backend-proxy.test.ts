@@ -59,4 +59,25 @@ describe("forwardToApi", () => {
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ id: 1 });
   });
+
+  it("répond 502 si l'API est injoignable", async () => {
+    const fetchImpl = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => {
+      throw new TypeError("fetch failed");
+    });
+    const res = await forwardToApi(new Request("http://front/backend/api/tasks"), ["api", "tasks"], validToken, API, fetchImpl);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ error: "API_UNREACHABLE" });
+  });
+
+  it("répond 504 si l'API ne répond pas dans le délai", async () => {
+    const fetchImpl = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+    const res = await forwardToApi(new Request("http://front/backend/api/tasks"), ["api", "tasks"], validToken, API, fetchImpl, 20);
+    expect(res.status).toBe(504);
+    expect(await res.json()).toMatchObject({ error: "API_TIMEOUT" });
+  });
 });

@@ -11,7 +11,8 @@ Cette interface permet de :
 - consulter les projets, leurs epics et leurs user stories ;
 - créer des projets, des epics et des user stories ;
 - modifier la priorité, la MoSCoW et le statut d'une user story ;
-- prioriser le backlog d'un projet : filtres, tri, recherche, glisser-déposer et sélecteur MoSCoW.
+- prioriser le backlog d'un projet : filtres, tri, recherche, glisser-déposer et sélecteur MoSCoW ;
+- suivre le sprint en cours sur un tableau de tâches déplaçables, créer un sprint et lui affecter des user stories.
 
 ## Démarrage
 
@@ -102,6 +103,41 @@ Chaque page gère trois états :
   - pour un réordonnancement refusé en partie, les stories déjà modifiées côté API reçoivent à nouveau leur ancienne priorité.
 - **Rôles** : le PO peut glisser-déposer et changer la MoSCoW. Le Scrum Master voit le backlog en lecture seule. Le rôle DEV n'y a pas accès.
 
+### Sprint en cours (`/sprint`)
+
+Le sprint en cours est celui dont les dates de début et de fin encadrent la date du jour. L'API accepte des sprints qui se chevauchent : dans ce cas, c'est celui qui a commencé le plus tard qui est retenu.
+
+- **Tableau** : trois colonnes, À faire, En cours et Terminé.
+  - Une tâche appartient au sprint par son sprint backlog, ou à défaut par la user story à laquelle elle est rattachée.
+  - Une tâche sans statut s'affiche dans « À faire ».
+- **Déplacement d'une carte** : à la souris avec la poignée ⠿, ou avec les boutons « → En cours », « → Terminé », etc., utilisables au clavier. Chaque déplacement appelle `PUT /api/tasks/{id}/status`.
+  - Le déplacement est optimiste : la carte change de colonne avant la réponse de l'API.
+  - En cas d'échec, la carte revient à sa place et un message s'affiche avec un bouton « Réessayer ».
+- **Indicateur d'avancement** :
+  - part des tâches terminées (barre de progression, avec le nombre de tâches en cours) ;
+  - temps écoulé du sprint (jour n sur N).
+- **Création de sprint** (Scrum Master) : formulaire zod qui demande un nom, une date de début et une date de fin, la fin ne pouvant pas précéder le début.
+  - Le formulaire appelle `POST /api/sprints`, puis `POST /api/sprint-backlogs`, car l'affectation des stories exige un sprint backlog.
+  - Si le sprint backlog manque, un bouton permet de le créer.
+- **Affectation des user stories** (Scrum Master) : choisir un projet, puis « Ajouter au sprint » sur chaque story qui n'est dans aucun sprint. L'appel est `PUT /api/user-stories/{id}/assign-to-sprint`.
+- **Erreurs réseau** :
+  - requête impossible à envoyer : « Erreur réseau… » ;
+  - navigateur hors ligne : un bandeau s'affiche et les déplacements sont suspendus jusqu'au retour de la connexion ;
+  - API injoignable : le relais `/backend` répond `502` ;
+  - API trop lente, au-delà de 15 s : le relais répond `504`.
+  
+  Chaque cas a son propre message.
+
+Droits sur cette page, d'après l'API :
+
+| Action | PO | Scrum Master | DEV |
+|---|:-:|:-:|:-:|
+| Voir le tableau | ❌ | ✅ | ✅ |
+| Déplacer une tâche (changer son statut) | ❌ | ❌ | ✅ |
+| Créer un sprint, affecter des stories | ❌ | ✅ | ❌ |
+
+Le rôle DEV n'a pas accès à `/api/sprints`. Le sprint lui est donc déduit des tâches, dont le JSON contient le sprint et ses dates. Après la connexion, le DEV arrive directement sur `/sprint`.
+
 ### Validation des formulaires
 
 Les schémas zod sont dans `src/lib/schemas.ts` :
@@ -124,7 +160,7 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 
 ## Tests
 
-`npm test` lance 60 tests Vitest :
+`npm test` lance 74 tests Vitest :
 
 - `src/lib/__tests__/session.test.ts` : décodage du JWT et expiration ;
 - `src/lib/__tests__/api.test.ts` :
@@ -137,7 +173,10 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 - `src/lib/__tests__/schemas.test.ts` : validation des formulaires et corps envoyé pour une user story ;
 - `src/lib/__tests__/api-errors.test.ts` : messages d'erreur ;
 - `src/lib/__tests__/project-data.test.ts` : filtrage des epics et des stories d'un projet ;
-- `src/lib/__tests__/backlog.test.ts` : recherche, filtres, tris, calcul du réordonnancement et mise à jour MoSCoW optimiste.
+- `src/lib/__tests__/backlog.test.ts` : recherche, filtres, tris, calcul du réordonnancement et mise à jour MoSCoW optimiste ;
+- `src/lib/__tests__/sprint.test.ts` : sprint en cours, tâches du sprint, colonnes, avancement, durée.
+
+Le fichier `backend-proxy.test.ts` couvre aussi les réponses `502` et `504` du relais.
 
 ## Limites
 
@@ -145,4 +184,6 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 - L'ordre du backlog et la MoSCoW partagent le même champ `priority` de l'API. Choisir une MoSCoW fixe la priorité à 1, 2, 3 ou 4, ce qui peut déplacer la story dans l'ordre du backlog ou la mettre à égalité avec une autre. À égalité, la story la plus ancienne passe en premier.
 - Le rôle DEV n'a accès à aucun projet : l'API lui renvoie `403` sur les product backlogs, les epics et les user stories.
 - Un projet inexistant (`/projects/999`) affiche « Erreur HTTP 500 », parce que l'API répond `500` au lieu de `404`.
-- L'API répond `500`, et non `401`, à un jeton expiré ou invalide. Le relais vérifie lui-même l'expiration avant d'appeler l'API. En revanche, un jeton dont la signature est fausse mais qui n'est pas expiré obtient toujours ce `500` de l'API.
+- Le relais vérifie lui-même l'expiration du jeton. Un jeton altéré mais pas encore expiré est refusé par l'API : `401` avec la branche `fix/jwt-401`, `500` sans elle.
+- L'API ne permet ni de supprimer un sprint ni de retirer une user story d'un sprint.
+- L'interface ne crée pas de tâches. Le DEV, seul autorisé à en créer, n'a pas accès en lecture aux user stories ni aux sprint backlogs, et ne peut donc pas choisir à quoi rattacher une tâche.

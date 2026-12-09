@@ -18,6 +18,13 @@ export const PERMISSIONS = {
   changeStoryPriority: ["PO"],
   // PUT /api/user-stories/{id}/status : hasRole('SCRUM_MASTER')
   changeStoryStatus: ["SCRUM_MASTER"],
+  // GET /api/tasks : hasAnyRole('DEV','SCRUM_MASTER')
+  viewSprintBoard: ["SCRUM_MASTER", "DEV"],
+  // /api/sprints/** : hasRole('SCRUM_MASTER') dans SecurityConfig (lecture comprise)
+  // + POST /api/sprint-backlogs et PUT /api/user-stories/{id}/assign-to-sprint : hasRole('SCRUM_MASTER')
+  manageSprint: ["SCRUM_MASTER"],
+  // PUT /api/tasks/{id}/status : hasRole('DEV')
+  changeTaskStatus: ["DEV"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Action = keyof typeof PERMISSIONS;
