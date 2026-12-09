@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { api } from "@/lib/api";
-import { dashboardSprints, statusCounts, storiesOfSprint, velocity } from "@/lib/dashboard";
+import { burndownUnit, dashboardSprints, lastKnownDay, readBurndown, statusCounts, storiesOfSprint, velocity, type Burndown } from "@/lib/dashboard";
 import { can } from "@/lib/permissions";
 import { STATUS_LABELS } from "@/lib/schemas";
 import type { Role } from "@/lib/session";
@@ -11,6 +11,7 @@ import { useApiQuery } from "@/lib/use-api-query";
 import { inputClass } from "@/components/form";
 import { useSession } from "@/components/session-provider";
 import { EmptyState, ErrorState, Forbidden, Loading } from "@/components/states";
+import { BurndownChart } from "./burndown-chart";
 import { VelocityChart } from "./velocity-chart";
 
 type DashboardData = { sprints: Sprint[]; stories: Story[] };
@@ -37,6 +38,60 @@ function StatTile({ label, value, total, testId }: { label: string; value: numbe
       <p className="text-3xl font-semibold tabular-nums" data-testid={testId}>{value}</p>
       <p className="text-xs text-slate-500">{total ? `${Math.round((value / total) * 100)} % des stories du sprint` : "—"}</p>
     </div>
+  );
+}
+
+function BurndownSection({ sprintId }: { sprintId: number }) {
+  const { state, reload } = useApiQuery<Burndown>(
+    async () => {
+      const res = await api.GET("/api/sprints/{id}/burndown", { params: { path: { id: sprintId } } });
+      return res.data ? { ...res, data: readBurndown(res.data) } : { ...res, data: undefined };
+    },
+    `burndown-${sprintId}`,
+  );
+
+  let body: React.ReactNode;
+  if (state.status === "loading") {
+    body = <Loading label="Chargement du burndown…" />;
+  } else if (state.status === "error") {
+    body = <ErrorState message={`Impossible de charger le burndown : ${state.message}`} onRetry={reload} />;
+  } else {
+    const burndown = state.data;
+    const last = lastKnownDay(burndown);
+    const excluded = burndown.excludedStoryIds;
+    body = burndown.total === 0 && excluded.length === 0 ? (
+      <EmptyState>Aucune user story dans ce sprint : pas de travail restant à suivre.</EmptyState>
+    ) : (
+      <>
+        <p className="text-sm text-slate-500" data-testid="burndown-summary">
+          {last
+            ? `Restant au ${last.date} : ${last.remaining} ${burndownUnit(burndown.unit, last.remaining)} sur ${burndown.total}.`
+            : `Le sprint n'a pas commencé : seule la ligne idéale est affichée (total ${burndown.total} ${burndownUnit(burndown.unit, burndown.total)}).`}{" "}
+          {burndown.unit === "STORY_POINTS"
+            ? "Calcul en story points ; une story sans estimation compte pour 1."
+            : "Aucune story du sprint n'est estimée : calcul en nombre de stories."}
+        </p>
+        {excluded.length > 0 && (
+          <p className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="burndown-excluded">
+            ⚠ {excluded.length} stor{excluded.length > 1 ? "ies terminées" : "y terminée"} avant la mise en place de
+            l&apos;historique des statuts ({excluded.map((id) => `#${id}`).join(", ")}) : date de fin inconnue,{" "}
+            {excluded.length > 1 ? "elles sont exclues" : "elle est exclue"} du burndown.
+          </p>
+        )}
+        <BurndownChart burndown={burndown} />
+      </>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-3" data-testid="burndown">
+      <h2 className="text-xl font-semibold">Burndown</h2>
+      <p className="text-sm text-slate-500">
+        Travail restant réel en fin de journée, reconstitué par l&apos;API à partir de l&apos;historique des statuts,
+        comparé à la ligne idéale.
+      </p>
+      {body}
+    </section>
   );
 }
 
@@ -84,20 +139,12 @@ function Dashboard({ data }: { data: DashboardData }) {
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Vélocité par sprint</h2>
         <p className="text-sm text-slate-500">
-          Nombre de user stories au statut « Terminée » dans chaque sprint. L&apos;API ne fournit ni points
-          d&apos;estimation ni date de fin des stories : c&apos;est un décompte de stories, d&apos;après leur statut actuel.
+          Nombre de user stories au statut « Terminée » dans chaque sprint, d&apos;après leur statut actuel.
         </p>
         <VelocityChart data={velocity(sprints, stories)} />
       </section>
 
-      <section className="flex flex-col gap-2 rounded-lg border border-dashed border-slate-300 p-4" data-testid="burndown-unavailable">
-        <h2 className="text-xl font-semibold">Burndown</h2>
-        <p className="text-sm text-slate-600">
-          Indisponible : l&apos;API n&apos;enregistre pas la date des changements de statut. Elle ne connaît que le statut
-          actuel de chaque story, ce qui ne permet pas de retracer le travail restant jour par jour. Aucun chiffre
-          n&apos;est donc affiché.
-        </p>
-      </section>
+      <BurndownSection key={selected.id} sprintId={selected.id!} />
     </div>
   );
 }

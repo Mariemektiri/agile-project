@@ -1,3 +1,4 @@
+import type { components } from "./api-schema";
 import type { Sprint, Story } from "./sprint";
 import { STORY_STATUSES } from "./schemas";
 
@@ -44,4 +45,48 @@ export function velocity(sprints: Sprint[], stories: Story[]): VelocityPoint[] {
       total: own.length,
     };
   });
+}
+
+export type BurndownDto = components["schemas"]["BurndownDTO"];
+export type BurndownUnit = "STORY_POINTS" | "STORIES";
+export type BurndownDay = { date: string; remaining: number | null; ideal: number };
+export type Burndown = {
+  sprintId: number;
+  unit: BurndownUnit;
+  total: number;
+  excludedStoryIds: number[];
+  days: BurndownDay[];
+};
+export type BurndownRow = BurndownDay & { label: string };
+
+/**
+ * Réponse de GET /api/sprints/{id}/burndown, champs garantis. Le contrat OpenAPI les déclare
+ * facultatifs ; un jour sans date ou sans ligne idéale est ignoré plutôt que complété.
+ */
+export function readBurndown(dto: BurndownDto): Burndown {
+  return {
+    sprintId: dto.sprintId ?? 0,
+    unit: dto.unit === "STORY_POINTS" ? "STORY_POINTS" : "STORIES",
+    total: dto.total ?? 0,
+    excludedStoryIds: dto.excludedStoryIds ?? [],
+    days: (dto.days ?? [])
+      .filter((d): d is typeof d & { date: string; ideal: number } => !!d.date && typeof d.ideal === "number")
+      .map((d) => ({ date: d.date, remaining: d.remaining ?? null, ideal: d.ideal })),
+  };
+}
+
+/** Lignes du graphique : une par jour du sprint ; remaining reste vide pour les jours futurs. */
+export function burndownRows(burndown: Burndown): BurndownRow[] {
+  return burndown.days.map((d) => ({ ...d, label: `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}` }));
+}
+
+/** Unité renvoyée par l'API, accordée au nombre. */
+export function burndownUnit(unit: BurndownUnit, value: number): string {
+  const plural = Math.abs(value) > 1;
+  return unit === "STORY_POINTS" ? `point${plural ? "s" : ""}` : `stor${plural ? "ies" : "y"}`;
+}
+
+/** Dernier jour pour lequel l'API donne un restant réel (aujourd'hui ou la fin du sprint). */
+export function lastKnownDay(burndown: Burndown): (BurndownDay & { remaining: number }) | undefined {
+  return burndown.days.filter((d): d is BurndownDay & { remaining: number } => d.remaining !== null).at(-1);
 }

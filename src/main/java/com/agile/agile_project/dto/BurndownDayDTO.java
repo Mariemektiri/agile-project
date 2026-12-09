@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDate;
 
-@Schema(description = "Un jour du burndown")
 public record BurndownDayDTO(
 
         @Schema(example = "2026-03-03")
