@@ -28,7 +28,7 @@ public abstract class AbstractMySqlIntegrationTest {
     }
 
     private static final List<String> TABLES = List.of(
-            "task", "user_story", "epic", "sprint_backlog", "sprint", "product_backlog", "`user`");
+            "status_history", "task", "user_story", "epic", "sprint_backlog", "sprint", "product_backlog", "`user`");
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;

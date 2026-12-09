@@ -16,9 +16,14 @@ import com.agile.agile_project.repository.UserStoryRepository;
 import com.agile.agile_project.service.UserStoryService;
 import com.agile.agile_project.strategy.moscow.MoscowPriorityStrategy;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -31,24 +36,34 @@ public class UserStoryServiceImpl implements UserStoryService {
     private final SprintBacklogRepository sprintBacklogRepository;
     private final Map<String, MoscowPriorityStrategy> strategies;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     public UserStoryServiceImpl(
             UserStoryRepository repository,
             SprintRepository sprintRepository,
             SprintBacklogRepository sprintBacklogRepository,
             Map<String, MoscowPriorityStrategy> strategies,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            Clock clock) {
 
         this.repository = repository;
         this.sprintRepository = sprintRepository;
         this.sprintBacklogRepository = sprintBacklogRepository;
         this.strategies = strategies;
         this.eventPublisher = eventPublisher;
+        this.clock = clock;
     }
 
     @Override
     public UserStory save(UserStory us) {
-        return repository.save(us);
+        boolean creation = us.getId() == null;
+        UserStory saved = repository.save(us);
+
+        // Une story creee avec un statut ouvre son historique
+        if (creation && saved.getStatus() != null) {
+            publishStatusChange(saved.getId(), null, saved.getStatus());
+        }
+        return saved;
     }
 
     @Override
@@ -83,15 +98,28 @@ public class UserStoryServiceImpl implements UserStoryService {
             );
         }
 
+        UserStoryStatus oldStatus = us.getStatus();
         us.setStatus(status);
         UserStory saved = repository.save(us);
 
         // 🔔 Notify observers
-        eventPublisher.publishEvent(
-                new UserStoryStatusChangedEvent(id, status)
-        );
+        publishStatusChange(id, oldStatus, status);
 
         return saved;
+    }
+
+    private void publishStatusChange(Long id, UserStoryStatus oldStatus, UserStoryStatus newStatus) {
+        eventPublisher.publishEvent(new UserStoryStatusChangedEvent(
+                id, oldStatus, newStatus, LocalDateTime.now(clock), currentUsername()));
+    }
+
+    /** Nom de l'utilisateur authentifie, ou null hors requete authentifiee. */
+    private static String currentUsername() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+            return null;
+        }
+        return auth.getName();
     }
 
     // ================= SPRINT ASSIGNMENT =================
