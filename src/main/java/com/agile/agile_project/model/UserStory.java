@@ -3,7 +3,9 @@ package com.agile.agile_project.model;
 import com.agile.agile_project.model.enums.MoscowPriority;
 import com.agile.agile_project.model.enums.UserStoryStatus;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Positive;
 
 import java.util.List;
 
@@ -19,6 +21,12 @@ public class UserStory {
 
     private int priority;
     private String acceptanceCriteria;
+
+    @Schema(description = "Estimation en story points (optionnelle). Vide : la story compte pour 1 dans le burndown.",
+            example = "3", minimum = "1", nullable = true)
+    @Positive(message = "storyPoints doit être un entier strictement positif")
+    @Column(name = "story_points")
+    private Integer storyPoints;
 
     @Enumerated(EnumType.STRING)
     private UserStoryStatus status;
@@ -88,6 +96,14 @@ public class UserStory {
 
     public void setAcceptanceCriteria(String acceptanceCriteria) {
         this.acceptanceCriteria = acceptanceCriteria;
+    }
+
+    public Integer getStoryPoints() {
+        return storyPoints;
+    }
+
+    public void setStoryPoints(Integer storyPoints) {
+        this.storyPoints = storyPoints;
     }
 
     public UserStoryStatus getStatus() {
