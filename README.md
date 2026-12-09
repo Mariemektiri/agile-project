@@ -13,6 +13,7 @@ API REST de gestion de projets Agile (Scrum) : epics, user stories, product back
 - [Génération de user stories](#génération-de-user-stories)
 - [Déploiement Kubernetes](#déploiement-kubernetes)
 - [Monitoring](#monitoring)
+- [Frontend](#frontend)
 - [Tests](#tests)
 - [Intégration continue](#intégration-continue)
 - [Limites connues](#limites-connues)
@@ -296,6 +297,24 @@ Dashboard « Agile Project API » pendant un trafic de test (lectures, création
 
 ![Dashboard Grafana](docs/screenshots/grafana-dashboard.png)
 
+## Frontend
+
+Le dossier [`frontend/`](frontend/) contient une interface Next.js 16 (TypeScript, Tailwind CSS). Elle propose :
+
+- la connexion, avec le JWT stocké dans un cookie httpOnly ;
+- des pages protégées ;
+- l'affichage de l'utilisateur et de son rôle ;
+- un client API typé, généré depuis `/v3/api-docs`.
+
+```bash
+cd frontend
+cp .env.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:18080
+npm install
+npm run dev                  # http://localhost:3000
+```
+
+Le fonctionnement détaillé est décrit dans [frontend/README.md](frontend/README.md).
+
 ## Tests
 
 ```bash
@@ -334,5 +353,6 @@ Run du workflow sur `master` après le merge de la pull request #3 (le job `depl
 
 - Les exceptions « introuvable » des tâches, sprints, epics et backlogs ne sont pas encore gérées : elles renvoient `500` au lieu de `404`.
 - Le nom d'utilisateur n'est pas unique en base : une deuxième inscription avec le même nom est acceptée, puis le login de cet utilisateur échoue.
+- Un jeton JWT expiré ou invalide provoque une réponse `500` au lieu de `401` (`JwtFilter` ne capture pas l'exception).
 - La clé de signature des JWT est écrite dans le code (`JwtUtil`) au lieu d'être fournie par l'environnement.
 - Les manifestes Kubernetes ne transmettent pas encore `ANTHROPIC_API_KEY` à l'API : sur le cluster, la génération répond `503` (ou utilise le mode de secours s'il est activé).
