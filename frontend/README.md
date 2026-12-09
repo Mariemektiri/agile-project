@@ -1,6 +1,6 @@
 # Agile Project — Frontend
 
-Interface web de l'API Agile Project : Next.js 16 (App Router), TypeScript et Tailwind CSS 4. Formulaires avec react-hook-form et zod, glisser-déposer avec dnd-kit.
+Interface web de l'API Agile Project : Next.js 16 (App Router), TypeScript et Tailwind CSS 4. Formulaires avec react-hook-form et zod, glisser-déposer avec dnd-kit, graphiques avec Recharts.
 
 Cette interface permet de :
 
@@ -12,7 +12,8 @@ Cette interface permet de :
 - créer des projets, des epics et des user stories ;
 - modifier la priorité, la MoSCoW et le statut d'une user story ;
 - prioriser le backlog d'un projet : filtres, tri, recherche, glisser-déposer et sélecteur MoSCoW ;
-- suivre le sprint en cours sur un tableau de tâches déplaçables, créer un sprint et lui affecter des user stories.
+- suivre le sprint en cours sur un tableau de tâches déplaçables, créer un sprint et lui affecter des user stories ;
+- consulter un tableau de bord par sprint : user stories par statut et vélocité.
 
 ## Démarrage
 
@@ -138,6 +139,22 @@ Droits sur cette page, d'après l'API :
 
 Le rôle DEV n'a pas accès à `/api/sprints`. Le sprint lui est donc déduit des tâches, dont le JSON contient le sprint et ses dates. Après la connexion, le DEV arrive directement sur `/sprint`.
 
+### Tableau de bord (`/dashboard`)
+
+Tous les chiffres viennent de `GET /api/user-stories`. Le Scrum Master lit aussi `GET /api/sprints`.
+
+- **Sélecteur de sprint** : le sprint en cours est choisi par défaut.
+- **User stories par statut** : le nombre de stories du sprint à faire, en cours et terminées, avec la part de chaque statut.
+- **Vélocité par sprint** :
+  - graphique en barres Recharts, avec une infobulle au survol et un tableau « Voir les données » ;
+  - la vélocité est le **nombre de stories au statut « Terminée »** dans chaque sprint. L'API n'a pas de points d'estimation : ce ne sont donc pas des points. Le statut compté est le statut actuel, car l'API ne date pas la fin d'une story.
+- **Burndown : non affiché.** L'API n'enregistre pas la date des changements de statut, ce qui empêche de calculer le travail restant jour par jour. La page l'indique au lieu d'afficher des chiffres inventés.
+
+Différences selon le rôle :
+
+- **PO** : il n'a pas accès à `/api/sprints`, donc ses sprints sont déduits des stories. Un sprint sans aucune story n'apparaît pas pour lui.
+- **DEV** : il n'a pas accès au tableau de bord, car l'API lui refuse les user stories.
+
 ### Validation des formulaires
 
 Les schémas zod sont dans `src/lib/schemas.ts` :
@@ -160,7 +177,7 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 
 ## Tests
 
-`npm test` lance 74 tests Vitest :
+`npm test` lance 78 tests Vitest :
 
 - `src/lib/__tests__/session.test.ts` : décodage du JWT et expiration ;
 - `src/lib/__tests__/api.test.ts` :
@@ -174,7 +191,8 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 - `src/lib/__tests__/api-errors.test.ts` : messages d'erreur ;
 - `src/lib/__tests__/project-data.test.ts` : filtrage des epics et des stories d'un projet ;
 - `src/lib/__tests__/backlog.test.ts` : recherche, filtres, tris, calcul du réordonnancement et mise à jour MoSCoW optimiste ;
-- `src/lib/__tests__/sprint.test.ts` : sprint en cours, tâches du sprint, colonnes, avancement, durée.
+- `src/lib/__tests__/sprint.test.ts` : sprint en cours, tâches du sprint, colonnes, avancement, durée ;
+- `src/lib/__tests__/dashboard.test.ts` : sprints affichés, décompte par statut, vélocité.
 
 Le fichier `backend-proxy.test.ts` couvre aussi les réponses `502` et `504` du relais.
 
@@ -186,4 +204,5 @@ Le fichier `backend-proxy.test.ts` couvre aussi les réponses `502` et `504` du 
 - Un projet inexistant (`/projects/999`) affiche « Erreur HTTP 500 », parce que l'API répond `500` au lieu de `404`.
 - Le relais vérifie lui-même l'expiration du jeton. Un jeton altéré mais pas encore expiré est refusé par l'API : `401` avec la branche `fix/jwt-401`, `500` sans elle.
 - L'API ne permet ni de supprimer un sprint ni de retirer une user story d'un sprint.
+- Pas de burndown ni de vélocité en points : l'API ne fournit ni historique daté des statuts ni estimation des stories.
 - L'interface ne crée pas de tâches. Le DEV, seul autorisé à en créer, n'a pas accès en lecture aux user stories ni aux sprint backlogs, et ne peut donc pas choisir à quoi rattacher une tâche.
