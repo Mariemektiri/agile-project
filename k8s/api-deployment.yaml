@@ -15,6 +15,18 @@ spec:
       labels:
         app: agile-api
     spec:
+      # Attend que MySQL accepte les connexions avant de demarrer l'API
+      initContainers:
+        - name: attente-mysql
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z mysql 3306; do echo 'attente de mysql'; sleep 3; done"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi
       containers:
         - name: agile-api
           image: agile-project:1.0

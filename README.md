@@ -11,6 +11,7 @@ API REST de gestion de projets Agile (Scrum) : epics, user stories, product back
 - JWT (jjwt), documentation OpenAPI / Swagger
 - JUnit 5 et Mockito
 - Docker, Docker Compose, GitHub Actions
+- Kubernetes (minikube), Helm, Prometheus, Grafana, Micrometer
 
 ## Architecture
 
@@ -74,6 +75,66 @@ Il faut un serveur MySQL. La connexion se configure par variables d'environnemen
 ./mvnw spring-boot:run
 ```
 
+## Déploiement Kubernetes
+
+Les manifestes sont dans `k8s/` :
+
+| Fichier | Contenu |
+|---------|---------|
+| `namespace.yaml` | namespace `agile-project` |
+| `configmap.yaml` | nom de la base et URL JDBC |
+| `secret.example.yaml` | modèle du Secret (mots de passe MySQL) ; le vrai `secret.yaml` n'est pas versionné |
+| `mysql-statefulset.yaml` | StatefulSet MySQL 8.0 avec volume persistant de 1 Gi et Service headless `mysql` |
+| `api-deployment.yaml` | Deployment de l'API : initContainer qui attend MySQL, sondes readiness et liveness sur `/actuator/health`, requests et limits de ressources |
+| `api-service.yaml` | Service `agile-api` : port `80` (API) et `8081` (Actuator) |
+| `ingress.yaml` | Ingress nginx sur l'hôte `agile.local` vers le port `80` du Service |
+| `kustomization.yaml` | liste des manifestes appliqués par `kubectl apply -k k8s` (sans le Secret) |
+
+### Installation sur minikube
+
+Prérequis : Docker, `kubectl` et `minikube`.
+
+```bash
+# 1. Démarrer le cluster et activer l'Ingress
+minikube start --driver=docker --cpus=4 --memory=6144
+minikube addons enable ingress
+
+# 2. Construire l'image et la charger dans minikube
+docker build -t agile-project:1.0 .
+minikube image load agile-project:1.0
+
+# 3. Créer le Secret : copier le modèle puis remplacer les valeurs "a-remplacer"
+cp k8s/secret.example.yaml k8s/secret.yaml
+
+# 4. Déployer
+kubectl apply -f k8s/namespace.yaml
+kubectl apply -f k8s/secret.yaml
+kubectl apply -k k8s
+
+# 5. Attendre que MySQL puis l'API soient prêts
+kubectl -n agile-project rollout status statefulset/mysql --timeout=300s
+kubectl -n agile-project rollout status deployment/agile-api --timeout=400s
+kubectl -n agile-project get pods
+```
+
+### Vérifier que l'API répond
+
+Via l'Ingress, depuis le nœud minikube :
+
+```bash
+minikube ssh "curl -s -H 'Host: agile.local' -H 'Content-Type: application/json' -d '{\"username\":\"demo\",\"email\":\"demo@example.com\",\"password\":\"demo1234\",\"role\":\"PO\"}' http://localhost/api/auth/register"
+```
+
+Depuis le poste, avec un port-forward :
+
+```bash
+kubectl -n agile-project port-forward svc/agile-api 18080:80 18081:8081
+# dans un autre terminal
+curl http://localhost:18081/actuator/health
+```
+
+Swagger est alors disponible sur `http://localhost:18080/swagger-ui/index.html`.
+
 ## Santé et métriques
 
 Les endpoints Actuator sont servis sur un port dédié, `8081` (variable `MANAGEMENT_PORT`), distinct du port de l'API (`8080`) :
@@ -81,11 +142,51 @@ Les endpoints Actuator sont servis sur un port dédié, `8081` (variable `MANAGE
 | Endpoint | Contenu |
 |----------|---------|
 | `GET :8081/actuator/health` | état de l'application et de la base (utilisé par les sondes Kubernetes) |
-| `GET :8081/actuator/prometheus` | métriques Micrometer au format Prometheus (requêtes HTTP avec histogramme de latence, JVM, pool de connexions…) |
+| `GET :8081/actuator/prometheus` | métriques Micrometer au format Prometheus (requêtes HTTP avec histogramme de latence, mémoire JVM, pool de connexions HikariCP…) |
 
 En Kubernetes, ce port est exposé par le Service `agile-api` (port `management`) mais n'est pas routé par l'Ingress.
 
-Le dossier `monitoring/` contient le ServiceMonitor pour Prometheus, les valeurs Helm de `kube-prometheus-stack` et un dashboard Grafana (`grafana-dashboard.json` : requêtes par seconde, latence p95 et moyenne, erreurs 5xx, mémoire JVM).
+## Monitoring (Prometheus et Grafana)
+
+Le dossier `monitoring/` contient :
+
+| Fichier | Contenu |
+|---------|---------|
+| `kube-prometheus-stack-values.yaml` | valeurs Helm : Prometheus lit tous les ServiceMonitor du cluster, Grafana charge les dashboards des ConfigMap portant le label `grafana_dashboard=1` |
+| `servicemonitor.yaml` | fait scraper `/actuator/prometheus` (port `management`) toutes les 15 s |
+| `grafana-dashboard.json` | dashboard « Agile Project API » : requêtes par seconde, latence (p95 et moyenne), erreurs 5xx par seconde, mémoire JVM |
+
+Installation, après le déploiement de l'API ci-dessus (prérequis : `helm`) :
+
+```bash
+# 1. Installer kube-prometheus-stack
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update prometheus-community
+helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+  --namespace monitoring --create-namespace \
+  -f monitoring/kube-prometheus-stack-values.yaml --wait --timeout 10m
+
+# 2. Déclarer la cible de scraping
+kubectl apply -f monitoring/servicemonitor.yaml
+
+# 3. Importer le dashboard dans Grafana
+kubectl -n monitoring create configmap agile-api-dashboard --from-file=monitoring/grafana-dashboard.json
+kubectl -n monitoring label configmap agile-api-dashboard grafana_dashboard=1
+```
+
+Accès aux interfaces :
+
+```bash
+# Prometheus : http://localhost:19090 (Status > Targets : la cible agile-api doit être "up")
+kubectl -n monitoring port-forward svc/monitoring-kube-prometheus-prometheus 19090:9090
+
+# Grafana : http://localhost:13000, utilisateur admin
+kubectl -n monitoring port-forward svc/monitoring-grafana 13000:80
+# mot de passe admin
+kubectl -n monitoring get secret monitoring-grafana -o jsonpath="{.data.admin-password}" | base64 -d
+```
+
+Le dashboard se trouve dans Grafana sous le nom « Agile Project API ».
 
 ## Tests
 
