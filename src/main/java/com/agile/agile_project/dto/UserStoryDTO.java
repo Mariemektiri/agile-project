@@ -2,6 +2,8 @@ package com.agile.agile_project.dto;
 
 import com.agile.agile_project.model.enums.UserStoryStatus;
 import com.agile.agile_project.model.enums.MoscowPriority;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Positive;
 import java.util.List;
 
 public class UserStoryDTO {
@@ -13,6 +15,11 @@ public class UserStoryDTO {
     // Priorisation
     private int priority;               // priorité numérique
     private MoscowPriority moscowPriority;
+
+    // Estimation optionnelle (vide = 1 dans les calculs)
+    @Schema(description = "Estimation en story points (optionnelle)", example = "3", minimum = "1", nullable = true)
+    @Positive
+    private Integer storyPoints;
 
     private String acceptanceCriteria;
     private UserStoryStatus status;
@@ -66,6 +73,9 @@ public class UserStoryDTO {
     public void setMoscowPriority(MoscowPriority moscowPriority) {
         this.moscowPriority = moscowPriority;
     }
+
+    public Integer getStoryPoints() { return storyPoints; }
+    public void setStoryPoints(Integer storyPoints) { this.storyPoints = storyPoints; }
 
     public String getAcceptanceCriteria() { return acceptanceCriteria; }
     public void setAcceptanceCriteria(String acceptanceCriteria) {

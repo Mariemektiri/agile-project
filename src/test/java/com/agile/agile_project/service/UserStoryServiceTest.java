@@ -46,7 +46,8 @@ class UserStoryServiceTest {
                 Mockito.mock(SprintRepository.class),
                 Mockito.mock(SprintBacklogRepository.class),
                 strategies,
-                eventPublisher);
+                eventPublisher,
+                java.time.Clock.systemUTC());
 
         Mockito.when(repository.save(any(UserStory.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));

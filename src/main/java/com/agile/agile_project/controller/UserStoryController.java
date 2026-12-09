@@ -5,6 +5,7 @@ import com.agile.agile_project.model.UserStory;
 import com.agile.agile_project.model.enums.MoscowPriority;
 import com.agile.agile_project.model.enums.UserStoryStatus;
 import com.agile.agile_project.service.UserStoryService;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,7 +24,7 @@ public class UserStoryController {
 
     @PreAuthorize("hasRole('PO')")
     @PostMapping
-    public UserStory create(@RequestBody UserStory us) {
+    public UserStory create(@Valid @RequestBody UserStory us) {
         return service.save(us);
     }
 

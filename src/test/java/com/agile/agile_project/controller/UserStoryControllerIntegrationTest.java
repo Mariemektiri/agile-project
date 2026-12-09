@@ -43,6 +43,41 @@ class UserStoryControllerIntegrationTest extends AbstractControllerIntegrationTe
     }
 
     @Test
+    void lesStoryPointsSontEnregistresEtOptionnels() throws Exception {
+        String po = bearer("po", Role.PO);
+
+        mockMvc.perform(post("/api/user-stories")
+                        .header("Authorization", po)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Estimee\",\"status\":\"TODO\",\"storyPoints\":5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.storyPoints").value(5));
+
+        mockMvc.perform(post("/api/user-stories")
+                        .header("Authorization", po)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Non estimee\",\"status\":\"TODO\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.storyPoints").doesNotExist());
+    }
+
+    @Test
+    void desStoryPointsNulsOuNegatifsRenvoient400() throws Exception {
+        String po = bearer("po", Role.PO);
+
+        for (int points : new int[]{0, -2}) {
+            mockMvc.perform(post("/api/user-stories")
+                            .header("Authorization", po)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"title\":\"Invalide\",\"storyPoints\":" + points + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+        }
+
+        assertThat(userStoryRepository.count()).isZero();
+    }
+
+    @Test
     void unDevNePeutPasCreerDeStory() throws Exception {
         mockMvc.perform(post("/api/user-stories")
                         .header("Authorization", bearer("dev", Role.DEV))

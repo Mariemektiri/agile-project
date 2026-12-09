@@ -10,6 +10,7 @@ API REST de gestion de projets Agile (Scrum) : epics, user stories, product back
 - [Architecture](#architecture)
 - [Stack technique](#stack-technique)
 - [Démarrage](#démarrage)
+- [Historique des statuts et burndown](#historique-des-statuts-et-burndown)
 - [Génération de user stories](#génération-de-user-stories)
 - [Déploiement Kubernetes](#déploiement-kubernetes)
 - [Monitoring](#monitoring)
@@ -31,6 +32,7 @@ API REST de gestion de projets Agile (Scrum) : epics, user stories, product back
 ### Règles métier
 
 - Une user story ne peut pas passer à `DONE` si elle n'a aucune tâche (réponse `400`).
+- `storyPoints` est facultatif ; s'il est fourni, il doit être un entier strictement positif (réponse `400` `VALIDATION_ERROR`).
 - Une tâche ne peut être affectée qu'à un utilisateur de rôle `DEV` (réponse `400`).
 - Le mot de passe est chiffré (BCrypt) et n'apparaît jamais dans les réponses.
 
@@ -43,11 +45,11 @@ API REST de gestion de projets Agile (Scrum) : epics, user stories, product back
 | Epics | `/api/epics` |
 | Product backlogs | `/api/product-backlogs` |
 | Sprint backlogs | `/api/sprint-backlogs` |
-| Sprints | `/api/sprints` |
+| Sprints | `/api/sprints` (dont `GET /{id}/burndown`, ouvert à tous les rôles authentifiés) |
 | User stories | `/api/user-stories` (dont `PUT /{id}/status`, `/priority`, `/moscow`, `/assign-to-sprint`, et `POST /generate`) |
 | Tâches | `/api/tasks` (dont `PUT /{taskId}/assign/{devId}` et `/{id}/status`) |
 
-Les appels (sauf inscription et login) demandent l'en-tête `Authorization: Bearer <jwt>`. La documentation interactive est servie par Swagger UI sur `/swagger-ui/index.html` :
+Les appels (sauf inscription et login) demandent l'en-tête `Authorization: Bearer <jwt>`. La documentation interactive est servie par Swagger UI sur `/swagger-ui/index.html`. Une copie de la spécification OpenAPI est versionnée dans [docs/openapi.json](docs/openapi.json) ; elle s'importe dans Postman ou Insomnia :
 
 ![Swagger UI](docs/screenshots/swagger-ui.png)
 
@@ -78,14 +80,14 @@ L'application suit une architecture en couches : `controller` → `service` → 
 Deux patrons de conception sont utilisés :
 
 - **Strategy** (`strategy/moscow`) : la priorisation MoSCoW (MUST, SHOULD, COULD, WONT) est appliquée par une stratégie dédiée à chaque niveau.
-- **Observer** (`event` et `observer`) : un événement est publié à chaque changement de statut d'une user story, et des observateurs réagissent.
+- **Observer** (`event` et `observer`) : un événement est publié à chaque changement de statut d'une user story, et des observateurs réagissent. `StatusHistoryObserver` enregistre ce changement dans la table `status_history`.
 
 ## Stack technique
 
 | Domaine | Outils |
 |---------|--------|
 | Langage et framework | Java 17, Spring Boot 4.0.1 (Web MVC, Data JPA, Security, Validation, Actuator) |
-| Base de données | MySQL 8.0 |
+| Base de données | MySQL 8.0, migrations Flyway |
 | Sécurité | JWT (jjwt 0.11.5), BCrypt |
 | Documentation d'API | springdoc-openapi 3.0.3 (Swagger UI) |
 | Génération de stories | SDK Java officiel d'Anthropic 3.16.0 |
@@ -123,6 +125,18 @@ Il faut un serveur MySQL. La connexion se configure par variables d'environnemen
 ./mvnw spring-boot:run
 ```
 
+### Schéma de la base
+
+Le schéma est créé par les migrations Flyway de `src/main/resources/db/migration`, appliquées au démarrage. Hibernate vérifie seulement que les entités correspondent (`ddl-auto=validate`).
+
+| Version | Contenu |
+|---------|---------|
+| V1 | schéma initial, identique à celui que Hibernate créait auparavant |
+| V2 | table `status_history` |
+| V3 | colonne `story_points` sur `user_story` |
+
+Une base existante créée avant Flyway est marquée en V1 au premier démarrage (`baseline-on-migrate`), puis reçoit V2 et V3. Ce passage a été vérifié sur une copie de la base du cluster minikube.
+
 ### Premier appel
 
 ```bash
@@ -132,6 +146,47 @@ curl -X POST http://localhost:8080/api/auth/register -H "Content-Type: applicati
 curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" \
   -d '{"username":"alice","password":"motdepasse"}'
 ```
+
+## Historique des statuts et burndown
+
+### Historique
+
+Chaque changement de statut d'une user story est enregistré dans `status_history` : story, ancien statut, nouveau statut, date et nom de l'utilisateur authentifié. La création d'une story avec un statut est enregistrée aussi, avec un ancien statut vide. Un statut inchangé ou un changement refusé (par exemple `DONE` sans tâche) ne crée pas de ligne. L'enregistrement se fait dans la même transaction que le changement de statut. La date est celle du fuseau horaire du serveur.
+
+### Burndown
+
+`GET /api/sprints/{id}/burndown` renvoie, pour chaque jour du sprint (début et fin inclus) :
+
+- `remaining` : le travail restant réel en fin de journée, c'est-à-dire la somme des stories du sprint qui ne sont pas `DONE` à ce moment-là d'après l'historique ; vide pour un jour futur ;
+- `ideal` : la ligne idéale, qui descend linéairement du total le premier jour à 0 le dernier jour (arrondie à 2 décimales).
+
+L'unité (`unit`) est `STORY_POINTS` si au moins une story du sprint a des `storyPoints` ; une story sans estimation compte alors pour 1. Sinon l'unité est `STORIES` (nombre de stories).
+
+```bash
+curl http://localhost:8080/api/sprints/1/burndown -H "Authorization: Bearer <jwt>"
+```
+
+```json
+{"sprintId":1,"startDate":"2026-03-02","endDate":"2026-03-06","unit":"STORY_POINTS","total":11,
+ "excludedStoryIds":[5],
+ "days":[{"date":"2026-03-02","remaining":11,"ideal":11.0},{"date":"2026-03-03","remaining":6,"ideal":8.25},
+         {"date":"2026-03-04","remaining":5,"ideal":5.5},{"date":"2026-03-05","remaining":3,"ideal":2.75},
+         {"date":"2026-03-06","remaining":null,"ideal":0.0}]}
+```
+
+Cet exemple est le scénario de référence des tests (`BurndownCalculatorTest`, `BurndownIntegrationTest`), calculé à la main dans le commentaire de la classe de test.
+
+Réponses d'erreur : `404` si le sprint n'existe pas, `400` si le sprint n'a pas de dates ou si la fin précède le début, `403` sans jeton.
+
+### Données antérieures à l'historique
+
+Les changements faits avant la migration V2 n'ont pas de date. Le calcul les traite ainsi :
+
+- une story `DONE` **sans aucun historique** a une date de fin inconnue. Elle est exclue du total et du restant, et son identifiant est listé dans `excludedStoryIds` ;
+- une story non terminée sans historique est comptée comme restante tous les jours ;
+- pour une story qui a un historique, le statut avant son premier changement enregistré est l'ancien statut de ce changement.
+
+Il n'existe pas d'historique des affectations aux sprints. Le burndown prend les stories affectées au sprint au moment de l'appel, comme si elles l'étaient depuis le premier jour.
 
 ## Génération de user stories
 
@@ -322,16 +377,16 @@ Le fonctionnement détaillé est décrit dans [frontend/README.md](frontend/READ
 ./mvnw verify    # tests + rapport de couverture JaCoCo (target/site/jacoco/index.html)
 ```
 
-Docker doit être démarré : les tests d'intégration lancent une base MySQL 8.0 jetable avec Testcontainers (`AbstractMySqlIntegrationTest`). Aucune base locale n'est nécessaire. Les tests n'appellent jamais l'API de LLM réelle.
+Docker doit être démarré : les tests d'intégration lancent une base MySQL 8.0 jetable avec Testcontainers (`AbstractMySqlIntegrationTest`), dont le schéma est créé par les migrations Flyway. Aucune base locale n'est nécessaire. Les tests n'appellent jamais l'API de LLM réelle.
 
 | Type | Classes | Ce qui est vérifié |
 |------|---------|--------------------|
-| Unitaires | `UserStoryServiceTest`, `MoscowStrategiesTest` | règles du service avec des mocks, stratégies MoSCoW |
+| Unitaires | `UserStoryServiceTest`, `MoscowStrategiesTest`, `StatusHistoryObserverTest`, `BurndownCalculatorTest` | règles du service avec des mocks, stratégies MoSCoW, enregistrement de l'historique, calcul du burndown à dates fixes (résultat vérifié à la main) |
 | Intégration services | `UserStoryServiceIntegrationTest`, `TaskServiceIntegrationTest`, `UserServiceIntegrationTest` | services sur MySQL : persistance, règles métier, chiffrement du mot de passe, erreurs « introuvable » |
-| Intégration contrôleurs | `AuthControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest` | requêtes HTTP avec un vrai JWT : inscription et login, droits par rôle, codes HTTP (400, 401, 403, 404), absence du mot de passe dans les réponses |
+| Intégration contrôleurs | `AuthControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest`, `BurndownIntegrationTest` | requêtes HTTP avec un vrai JWT : inscription et login, droits par rôle, codes HTTP (400, 401, 403, 404), absence du mot de passe dans les réponses, validation des story points, historique des statuts et burndown avec une horloge fixe |
 | Génération de stories | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `UserStoryGenerationControllerIntegrationTest` | validation, mode de secours, requête envoyée et lecture de la réponse (faux serveur HTTP local), refus, réponse tronquée, erreur d'API, droits et codes HTTP, rien d'enregistré |
 
-Dernière exécution : 52 tests, 0 échec ; couverture JaCoCo de 63,1 % des lignes (483/765) et 67,2 % des branches (43/64).
+Dernière exécution (`./mvnw verify`) : 72 tests, 0 échec ; couverture JaCoCo de 68,4 % des lignes (597/873) et 78,4 % des branches (91/116).
 
 ## Intégration continue
 
@@ -351,8 +406,10 @@ Run du workflow sur `master` après le merge de la pull request #3 (le job `depl
 
 ## Limites connues
 
-- Les exceptions « introuvable » des tâches, sprints, epics et backlogs ne sont pas encore gérées : elles renvoient `500` au lieu de `404`.
+- Les exceptions « introuvable » des tâches, epics et backlogs ne sont pas encore gérées : elles renvoient `500` au lieu de `404` (les sprints renvoient `404`).
 - Le nom d'utilisateur n'est pas unique en base : une deuxième inscription avec le même nom est acceptée, puis le login de cet utilisateur échoue.
 - Un jeton JWT expiré ou invalide provoque une réponse `500` au lieu de `401` (`JwtFilter` ne capture pas l'exception).
 - La clé de signature des JWT est écrite dans le code (`JwtUtil`) au lieu d'être fournie par l'environnement.
+- `storyPoints` ne se renseigne qu'à la création d'une story : aucun endpoint ne permet encore de le modifier.
+- Le burndown ne connaît pas la date d'affectation d'une story au sprint (voir [Données antérieures à l'historique](#données-antérieures-à-lhistorique)).
 - Les manifestes Kubernetes ne transmettent pas encore `ANTHROPIC_API_KEY` à l'API : sur le cluster, la génération répond `503` (ou utilise le mode de secours s'il est activé).

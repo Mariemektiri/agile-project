@@ -2,6 +2,7 @@ package com.agile.agile_project.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -28,6 +29,17 @@ public class GlobalExceptionHandler {
                 Map.of(
                         "timestamp", LocalDateTime.now(),
                         "error", "USER_STORY_NOT_FOUND",
+                        "message", ex.getMessage()
+                )
+        );
+    }
+
+    @ExceptionHandler(SprintNotFoundException.class)
+    public ResponseEntity<?> handleSprintNotFound(SprintNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "error", "SPRINT_NOT_FOUND",
                         "message", ex.getMessage()
                 )
         );
@@ -63,6 +75,21 @@ public class GlobalExceptionHandler {
                         "timestamp", LocalDateTime.now(),
                         "error", "GENERATION_UNAVAILABLE",
                         "message", ex.getMessage()
+                )
+        );
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<?> handleValidation(MethodArgumentNotValidException ex) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .map(e -> e.getField() + " : " + e.getDefaultMessage())
+                .findFirst()
+                .orElse("Requête invalide");
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "error", "VALIDATION_ERROR",
+                        "message", message
                 )
         );
     }
