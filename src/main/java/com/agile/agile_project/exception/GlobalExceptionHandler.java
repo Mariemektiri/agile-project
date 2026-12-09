@@ -55,6 +55,18 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(com.agile.agile_project.generation.GenerationUnavailableException.class)
+    public ResponseEntity<?> handleGenerationUnavailable(
+            com.agile.agile_project.generation.GenerationUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "error", "GENERATION_UNAVAILABLE",
+                        "message", ex.getMessage()
+                )
+        );
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<?> handleBadRequest(IllegalArgumentException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(

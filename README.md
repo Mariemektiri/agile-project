@@ -75,6 +75,51 @@ Il faut un serveur MySQL. La connexion se configure par variables d'environnemen
 ./mvnw spring-boot:run
 ```
 
+## Génération de user stories (LLM)
+
+`POST /api/user-stories/generate` (rôle `PO`) propose des user stories à partir d'une description libre :
+
+```bash
+curl -X POST http://localhost:8080/api/user-stories/generate \
+  -H "Authorization: Bearer <jwt>" -H "Content-Type: application/json" \
+  -d '{"description":"Les membres doivent pouvoir exporter le backlog en CSV."}'
+```
+
+Réponse : `source` (`LLM` ou `FALLBACK`), `generator` (modèle ou générateur utilisé), `reviewRequired` (toujours `true`), `notice` et `stories` (`title`, `description`, `acceptanceCriteria`).
+
+> **Limite : les suggestions doivent être relues par le Product Owner.** Elles sont produites automatiquement et peuvent être incomplètes, inexactes ou hors sujet. L'endpoint n'enregistre rien : le Product Owner relit, corrige, puis crée les stories retenues avec `POST /api/user-stories`.
+
+Configuration, uniquement par variables d'environnement (aucune clé dans le dépôt) :
+
+| Variable | Défaut | Rôle |
+|----------|--------|------|
+| `ANTHROPIC_API_KEY` | (vide) | clé de l'API Messages d'Anthropic ; sans clé, la génération est indisponible |
+| `STORY_GENERATION_MODEL` | `claude-opus-5-5` | modèle utilisé |
+| `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | URL de l'API |
+| `STORY_GENERATION_TIMEOUT_SECONDS` | `120` | délai maximal d'un appel |
+| `STORY_GENERATION_MAX_DESCRIPTION_LENGTH` | `4000` | longueur maximale de la description (au-delà : 400) |
+| `STORY_GENERATION_FALLBACK_ENABLED` | `false` | active le mode de secours |
+
+Comportement :
+
+| Situation | Réponse |
+|-----------|---------|
+| description vide ou trop longue | `400` |
+| rôle autre que `PO` | `403` |
+| génération réussie | `200`, `source: "LLM"`, au plus 10 stories |
+| clé absente, erreur de l'API, refus du modèle ou réponse tronquée, mode de secours désactivé | `503`, `error: "GENERATION_UNAVAILABLE"` |
+| même cas, mode de secours activé | `200`, `source: "FALLBACK"` |
+
+Le **mode de secours** (désactivé par défaut) n'utilise pas de LLM : il découpe la description en phrases et transforme chacune en brouillon « En tant qu'utilisateur, je veux … », avec des critères d'acceptation « À définir par le Product Owner ». C'est une simple reformulation du texte fourni, qui demande encore plus de relecture.
+
+Avec Docker Compose, les variables `ANTHROPIC_API_KEY` et `STORY_GENERATION_FALLBACK_ENABLED` du poste sont transmises au conteneur :
+
+```bash
+STORY_GENERATION_FALLBACK_ENABLED=true docker compose up --build
+```
+
+Les tests n'appellent jamais l'API réelle : `AnthropicUserStoryGeneratorTest` fait parler le client contre un faux serveur HTTP local, les autres tests utilisent un générateur simulé.
+
 ## Déploiement Kubernetes
 
 Les manifestes sont dans `k8s/` :
@@ -200,6 +245,7 @@ Docker doit être démarré : les tests d'intégration lancent une base MySQL 8.
 |------|---------|--------------------|
 | Unitaires | `UserStoryServiceTest`, `MoscowStrategiesTest` | règles du service avec des mocks, stratégies MoSCoW |
 | Intégration services | `UserStoryServiceIntegrationTest`, `TaskServiceIntegrationTest`, `UserServiceIntegrationTest` | services sur MySQL : persistance, règles métier (DONE sans tâche, affectation réservée aux DEV), chiffrement du mot de passe, erreurs « introuvable » |
+| Génération de stories | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `UserStoryGenerationControllerIntegrationTest` | validation, mode de secours, requête envoyée et lecture de la réponse (faux serveur HTTP), refus, réponse tronquée, erreur d'API, droits et codes HTTP, rien d'enregistré |
 | Intégration contrôleurs | `AuthControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest` | requêtes HTTP avec un vrai JWT : inscription et login, droits par rôle, codes HTTP (400, 401, 403, 404), absence du mot de passe dans les réponses |
 
 La couverture est mesurée par JaCoCo pendant `./mvnw verify` ; le rapport HTML est généré dans `target/site/jacoco/index.html`.
