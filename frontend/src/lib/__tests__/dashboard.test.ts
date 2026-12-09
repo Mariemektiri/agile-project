@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dashboardSprints, statusCounts, storiesOfSprint, velocity } from "../dashboard";
+import { burndownRows, burndownUnit, dashboardSprints, lastKnownDay, readBurndown, statusCounts, storiesOfSprint, velocity } from "../dashboard";
 import type { Sprint, Story } from "../sprint";
 
 const s1: Sprint = { id: 1, name: "S1", startDate: "2026-11-23", endDate: "2026-12-06" };
@@ -31,5 +31,56 @@ describe("velocity", () => {
       { sprintId: 2, name: "S2", done: 0, total: 2 },
       { sprintId: 3, name: "S3", done: 0, total: 0 },
     ]);
+  });
+});
+
+// Scénario de référence du backend (BurndownCalculatorTest), tel que renvoyé par l'API.
+const referenceDto = {
+  sprintId: 7,
+  startDate: "2026-03-02",
+  endDate: "2026-03-06",
+  unit: "STORY_POINTS" as const,
+  total: 11,
+  excludedStoryIds: [5],
+  days: [
+    { date: "2026-03-02", remaining: 11, ideal: 11 },
+    { date: "2026-03-03", remaining: 6, ideal: 8.25 },
+    { date: "2026-03-04", remaining: 5, ideal: 5.5 },
+    { date: "2026-03-05", remaining: 3, ideal: 2.75 },
+    { date: "2026-03-06", remaining: null, ideal: 0 },
+  ],
+};
+
+describe("readBurndown", () => {
+  it("reprend la réponse de l'API telle quelle", () => {
+    const b = readBurndown(referenceDto);
+    expect(b).toMatchObject({ sprintId: 7, unit: "STORY_POINTS", total: 11, excludedStoryIds: [5] });
+    expect(b.days.map((d) => d.remaining)).toEqual([11, 6, 5, 3, null]);
+    expect(b.days.map((d) => d.ideal)).toEqual([11, 8.25, 5.5, 2.75, 0]);
+  });
+  it("champs absents : listes vides, unité en stories, jours incomplets ignorés (rien n'est inventé)", () => {
+    const b = readBurndown({ days: [{ date: "2026-03-02", ideal: 2 }, { date: "2026-03-03" }, { ideal: 1 }] });
+    expect(b.unit).toBe("STORIES");
+    expect(b.excludedStoryIds).toEqual([]);
+    expect(b.days).toEqual([{ date: "2026-03-02", remaining: null, ideal: 2 }]);
+  });
+});
+
+describe("burndownRows / lastKnownDay / burndownUnit", () => {
+  const b = readBurndown(referenceDto);
+  it("libellé court jj/mm par jour", () => {
+    expect(burndownRows(b).map((r) => r.label)).toEqual(["02/03", "03/03", "04/03", "05/03", "06/03"]);
+  });
+  it("dernier jour connu = dernier restant non vide", () => {
+    expect(lastKnownDay(b)).toEqual({ date: "2026-03-05", remaining: 3, ideal: 2.75 });
+  });
+  it("sprint pas commencé : aucun jour connu", () => {
+    expect(lastKnownDay(readBurndown({ ...referenceDto, days: [{ date: "2026-03-02", remaining: null, ideal: 3 }] }))).toBeUndefined();
+  });
+  it("accord de l'unité", () => {
+    expect(burndownUnit("STORY_POINTS", 1)).toBe("point");
+    expect(burndownUnit("STORY_POINTS", 2.75)).toBe("points");
+    expect(burndownUnit("STORIES", 0)).toBe("story");
+    expect(burndownUnit("STORIES", 3)).toBe("stories");
   });
 });

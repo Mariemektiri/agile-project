@@ -141,14 +141,19 @@ Le rôle DEV n'a pas accès à `/api/sprints`. Le sprint lui est donc déduit de
 
 ### Tableau de bord (`/dashboard`)
 
-Tous les chiffres viennent de `GET /api/user-stories`. Le Scrum Master lit aussi `GET /api/sprints`.
+Les chiffres viennent de `GET /api/user-stories` et de `GET /api/sprints/{id}/burndown`. Le Scrum Master lit aussi `GET /api/sprints`.
 
 - **Sélecteur de sprint** : le sprint en cours est choisi par défaut.
 - **User stories par statut** : le nombre de stories du sprint à faire, en cours et terminées, avec la part de chaque statut.
 - **Vélocité par sprint** :
   - graphique en barres Recharts, avec une infobulle au survol et un tableau « Voir les données » ;
-  - la vélocité est le **nombre de stories au statut « Terminée »** dans chaque sprint. L'API n'a pas de points d'estimation : ce ne sont donc pas des points. Le statut compté est le statut actuel, car l'API ne date pas la fin d'une story.
-- **Burndown : non affiché.** Le tableau de bord n'utilise pas encore l'endpoint `GET /api/sprints/{id}/burndown` ajouté côté API ; la page indique que le burndown n'est pas disponible au lieu d'afficher des chiffres inventés.
+  - la vélocité est le **nombre de stories au statut « Terminée »** dans chaque sprint, d'après leur statut actuel. Les story points ne sont pas encore pris en compte ici.
+- **Burndown** (sprint sélectionné, accessible au PO et au Scrum Master) :
+  - courbe Recharts du **restant réel** en fin de journée et **ligne idéale** en pointillés, avec légende, infobulle au survol et tableau « Voir les données » ;
+  - les valeurs sont celles renvoyées par l'API, sans recalcul côté interface. Les jours futurs n'ont pas de restant réel, la courbe s'arrête donc à aujourd'hui ;
+  - l'unité affichée est celle de l'API : story points (une story sans estimation compte pour 1) ou nombre de stories ;
+  - les stories terminées sans historique (`excludedStoryIds`) sont signalées par un avertissement, car l'API les exclut du calcul ;
+  - un sprint sans story affiche un état vide au lieu d'une courbe à zéro ; une erreur de l'API (sprint sans dates : `400`) s'affiche avec un bouton « Réessayer ».
 
 Différences selon le rôle :
 
@@ -177,7 +182,7 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 
 ## Tests
 
-`npm test` lance 78 tests Vitest :
+`npm test` lance 84 tests Vitest :
 
 - `src/lib/__tests__/session.test.ts` : décodage du JWT et expiration ;
 - `src/lib/__tests__/api.test.ts` :
@@ -192,7 +197,7 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 - `src/lib/__tests__/project-data.test.ts` : filtrage des epics et des stories d'un projet ;
 - `src/lib/__tests__/backlog.test.ts` : recherche, filtres, tris, calcul du réordonnancement et mise à jour MoSCoW optimiste ;
 - `src/lib/__tests__/sprint.test.ts` : sprint en cours, tâches du sprint, colonnes, avancement, durée ;
-- `src/lib/__tests__/dashboard.test.ts` : sprints affichés, décompte par statut, vélocité.
+- `src/lib/__tests__/dashboard.test.ts` : sprints affichés, décompte par statut, vélocité, lecture de la réponse du burndown (scénario de référence du backend), libellés et unité.
 
 Le fichier `backend-proxy.test.ts` couvre aussi les réponses `502` et `504` du relais.
 
@@ -204,5 +209,5 @@ Le fichier `backend-proxy.test.ts` couvre aussi les réponses `502` et `504` du 
 - Un projet inexistant (`/projects/999`) affiche « Erreur HTTP 500 », parce que l'API répond `500` au lieu de `404`.
 - Le relais vérifie lui-même l'expiration du jeton. Un jeton altéré mais pas encore expiré est refusé par l'API : `401` avec la branche `fix/jwt-401`, `500` sans elle.
 - L'API ne permet ni de supprimer un sprint ni de retirer une user story d'un sprint.
-- Pas de burndown ni de vélocité en points : l'API fournit maintenant le burndown et le champ `storyPoints`, mais l'interface ne les utilise pas encore.
+- Vélocité en nombre de stories seulement : le champ `storyPoints` n'est ni saisi ni utilisé par l'interface.
 - L'interface ne crée pas de tâches. Le DEV, seul autorisé à en créer, n'a pas accès en lecture aux user stories ni aux sprint backlogs, et ne peut donc pas choisir à quoi rattacher une tâche.

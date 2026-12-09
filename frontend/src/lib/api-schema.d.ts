@@ -308,6 +308,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sprints/{id}/burndown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Burndown du sprint
+         * @description Pour chaque jour du sprint (début et fin inclus) : travail restant réel en fin de journée, reconstitué depuis l'historique des statuts, et ligne idéale. En story points si au moins une story du sprint est estimée (une story sans estimation compte pour 1), sinon en nombre de stories. Accessible à tous les rôles authentifiés.
+         */
+        get: operations["burndown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sprint-backlogs/{id}": {
         parameters: {
             query?: never;
@@ -411,6 +431,12 @@ export interface components {
             /** Format: int32 */
             priority?: number;
             acceptanceCriteria?: string;
+            /**
+             * Format: int32
+             * @description Estimation en story points (optionnelle). Vide : la story compte pour 1 dans le burndown.
+             * @example 3
+             */
+            storyPoints?: number | null;
             /** @enum {string} */
             status?: "TODO" | "IN_PROGRESS" | "DONE";
             /** @enum {string} */
@@ -465,6 +491,58 @@ export interface components {
         LoginRequest: {
             username?: string;
             password?: string;
+        };
+        BurndownDTO: {
+            /**
+             * Format: int64
+             * @example 1
+             */
+            sprintId?: number;
+            /**
+             * Format: date
+             * @example 2026-03-02
+             */
+            startDate?: string;
+            /**
+             * Format: date
+             * @example 2026-03-06
+             */
+            endDate?: string;
+            /**
+             * @description STORY_POINTS si au moins une story du sprint est estimée (une story sans estimation compte alors pour 1), sinon STORIES (nombre de stories)
+             * @example STORY_POINTS
+             * @enum {string}
+             */
+            unit?: "STORY_POINTS" | "STORIES";
+            /**
+             * Format: int32
+             * @description Travail total du sprint, dans l'unité ci-dessus (stories exclues non comptées)
+             * @example 11
+             */
+            total?: number;
+            /** @description Stories terminées (DONE) sans aucun historique de statut : leur date de fin est inconnue, elles sont exclues du calcul */
+            excludedStoryIds?: number[];
+            /** @description Un point par jour, du début à la fin du sprint inclus */
+            days?: components["schemas"]["BurndownDayDTO"][];
+        };
+        BurndownDayDTO: {
+            /**
+             * Format: date
+             * @example 2026-03-03
+             */
+            date?: string;
+            /**
+             * Format: int32
+             * @description Travail restant réel en fin de journée ; vide pour un jour futur
+             * @example 6
+             */
+            remaining?: number | null;
+            /**
+             * Format: double
+             * @description Ligne idéale : décroissance linéaire du total (premier jour) à 0 (dernier jour), arrondie à 2 décimales
+             * @example 8.25
+             */
+            ideal?: number;
         };
     };
     responses: never;
@@ -1102,6 +1180,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Sprint"];
+                };
+            };
+        };
+    };
+    burndown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Burndown calculé */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BurndownDTO"];
+                };
+            };
+            /** @description Sprint sans dates ou dates incohérentes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BurndownDTO"];
+                };
+            };
+            /** @description Sprint introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BurndownDTO"];
                 };
             };
         };
