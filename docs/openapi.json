@@ -860,7 +860,7 @@
           "sprint-controller"
         ],
         "summary": "Burndown du sprint",
-        "description": "Pour chaque jour du sprint (dÃ©but et fin inclus) : travail restant rÃ©el en fin de journÃ©e, reconstituÃ© depuis l'historique des statuts, et ligne idÃ©ale. En story points si au moins une story du sprint est estimÃ©e (une story sans estimation compte pour 1), sinon en nombre de stories. Accessible Ã  tous les rÃ´les authentifiÃ©s.",
+        "description": "Pour chaque jour du sprint (début et fin inclus) : travail restant réel en fin de journée, reconstitué depuis l'historique des statuts, et ligne idéale. En story points si au moins une story du sprint est estimée (une story sans estimation compte pour 1), sinon en nombre de stories. Accessible à tous les rôles authentifiés.",
         "operationId": "burndown",
         "parameters": [
           {
@@ -875,7 +875,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Burndown calculÃ©",
+            "description": "Burndown calculé",
             "content": {
               "*/*": {
                 "schema": {
@@ -885,7 +885,7 @@
             }
           },
           "400": {
-            "description": "Sprint sans dates ou dates incohÃ©rentes",
+            "description": "Sprint sans dates ou dates incohérentes",
             "content": {
               "*/*": {
                 "schema": {
@@ -1162,7 +1162,6 @@
               "null"
             ],
             "format": "int32",
-            "default": "",
             "description": "Estimation en story points (optionnelle). Vide : la story compte pour 1 dans le burndown.",
             "example": 3,
             "minimum": 1
@@ -1332,31 +1331,25 @@
       },
       "BurndownDTO": {
         "type": "object",
-        "default": null,
-        "description": "Burndown d'un sprint : travail restant rÃ©el et ligne idÃ©ale, jour par jour",
         "properties": {
           "sprintId": {
             "type": "integer",
             "format": "int64",
-            "default": "",
             "example": 1
           },
           "startDate": {
             "type": "string",
             "format": "date",
-            "default": "",
             "example": "2026-03-02"
           },
           "endDate": {
             "type": "string",
             "format": "date",
-            "default": "",
             "example": "2026-03-06"
           },
           "unit": {
             "type": "string",
-            "default": "",
-            "description": "STORY_POINTS si au moins une story du sprint est estimÃ©e (une story sans estimation compte alors pour 1), sinon STORIES (nombre de stories)",
+            "description": "STORY_POINTS si au moins une story du sprint est estimée (une story sans estimation compte alors pour 1), sinon STORIES (nombre de stories)",
             "enum": [
               "STORY_POINTS",
               "STORIES"
@@ -1366,14 +1359,12 @@
           "total": {
             "type": "integer",
             "format": "int32",
-            "default": "",
-            "description": "Travail total du sprint, dans l'unitÃ© ci-dessus (stories exclues non comptÃ©es)",
+            "description": "Travail total du sprint, dans l'unité ci-dessus (stories exclues non comptées)",
             "example": 11
           },
           "excludedStoryIds": {
             "type": "array",
-            "default": "",
-            "description": "Stories terminÃ©es (DONE) sans aucun historique de statut : leur date de fin est inconnue, elles sont exclues du calcul",
+            "description": "Stories terminées (DONE) sans aucun historique de statut : leur date de fin est inconnue, elles sont exclues du calcul",
             "items": {
               "type": "integer",
               "format": "int64"
@@ -1381,8 +1372,7 @@
           },
           "days": {
             "type": "array",
-            "default": "",
-            "description": "Un point par jour, du dÃ©but Ã  la fin du sprint inclus",
+            "description": "Un point par jour, du début à la fin du sprint inclus",
             "items": {
               "$ref": "#/components/schemas/BurndownDayDTO"
             }
@@ -1391,13 +1381,10 @@
       },
       "BurndownDayDTO": {
         "type": "object",
-        "default": null,
-        "description": "Un jour du burndown",
         "properties": {
           "date": {
             "type": "string",
             "format": "date",
-            "default": "",
             "example": "2026-03-03"
           },
           "remaining": {
@@ -1406,15 +1393,13 @@
               "null"
             ],
             "format": "int32",
-            "default": "",
-            "description": "Travail restant rÃ©el en fin de journÃ©e ; vide pour un jour futur",
+            "description": "Travail restant réel en fin de journée ; vide pour un jour futur",
             "example": 6
           },
           "ideal": {
             "type": "number",
             "format": "double",
-            "default": "",
-            "description": "Ligne idÃ©ale : dÃ©croissance linÃ©aire du total (premier jour) Ã  0 (dernier jour), arrondie Ã  2 dÃ©cimales",
+            "description": "Ligne idéale : décroissance linéaire du total (premier jour) à 0 (dernier jour), arrondie à 2 décimales",
             "example": 8.25
           }
         }

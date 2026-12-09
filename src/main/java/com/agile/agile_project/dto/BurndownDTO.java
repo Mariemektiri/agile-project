@@ -5,7 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.util.List;
 
-@Schema(description = "Burndown d'un sprint : travail restant réel et ligne idéale, jour par jour")
 public record BurndownDTO(
 
         @Schema(example = "1")

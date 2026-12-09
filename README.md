@@ -383,10 +383,10 @@ Docker doit être démarré : les tests d'intégration lancent une base MySQL 8.
 |------|---------|--------------------|
 | Unitaires | `UserStoryServiceTest`, `MoscowStrategiesTest`, `StatusHistoryObserverTest`, `BurndownCalculatorTest` | règles du service avec des mocks, stratégies MoSCoW, enregistrement de l'historique, calcul du burndown à dates fixes (résultat vérifié à la main) |
 | Intégration services | `UserStoryServiceIntegrationTest`, `TaskServiceIntegrationTest`, `UserServiceIntegrationTest` | services sur MySQL : persistance, règles métier, chiffrement du mot de passe, erreurs « introuvable » |
-| Intégration contrôleurs | `AuthControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest`, `BurndownIntegrationTest` | requêtes HTTP avec un vrai JWT : inscription et login, droits par rôle, codes HTTP (400, 401, 403, 404), absence du mot de passe dans les réponses, validation des story points, historique des statuts et burndown avec une horloge fixe |
+| Intégration contrôleurs | `AuthControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest`, `BurndownIntegrationTest`, `OpenApiDocIntegrationTest` | requêtes HTTP avec un vrai JWT : inscription et login, droits par rôle, codes HTTP (400, 401, 403, 404), absence du mot de passe dans les réponses, validation des story points, historique des statuts et burndown avec une horloge fixe, contrat `/v3/api-docs` utilisé par le frontend |
 | Génération de stories | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `UserStoryGenerationControllerIntegrationTest` | validation, mode de secours, requête envoyée et lecture de la réponse (faux serveur HTTP local), refus, réponse tronquée, erreur d'API, droits et codes HTTP, rien d'enregistré |
 
-Dernière exécution (`./mvnw verify`) : 72 tests, 0 échec ; couverture JaCoCo de 68,4 % des lignes (597/873) et 78,4 % des branches (91/116).
+Dernière exécution (`./mvnw verify`) : 73 tests, 0 échec ; couverture JaCoCo de 68,5 % des lignes (608/888) et 78,1 % des branches (100/128).
 
 ## Intégration continue
 
