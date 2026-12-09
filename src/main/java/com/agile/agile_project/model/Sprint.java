@@ -1,5 +1,6 @@
 package com.agile.agile_project.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.util.List;
@@ -15,9 +16,11 @@ public class Sprint {
     private LocalDate startDate;
     private LocalDate endDate;
 
+    @JsonIgnore // cote inverse : evite les cycles JSON
     @OneToMany(mappedBy = "sprint", cascade = CascadeType.ALL)
     private List<UserStory> userStories;
 
+    @JsonIgnore // cote inverse : evite les cycles JSON
     @OneToOne(mappedBy = "sprint", cascade = CascadeType.ALL)
     private SprintBacklog sprintBacklog;
 

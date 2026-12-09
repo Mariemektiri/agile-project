@@ -1,5 +1,6 @@
 package com.agile.agile_project.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.util.List;
 
@@ -12,9 +13,11 @@ public class ProductBacklog {
 
     private String name;
 
+    @JsonIgnore // cote inverse : evite les cycles JSON
     @OneToMany(mappedBy = "productBacklog", cascade = CascadeType.ALL)
     private List<UserStory> userStories;
 
+    @JsonIgnore // cote inverse : evite les cycles JSON
     @OneToMany(mappedBy = "productBacklog", cascade = CascadeType.ALL)
     private List<Epic> epics;
 

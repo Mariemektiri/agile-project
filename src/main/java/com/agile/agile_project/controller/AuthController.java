@@ -1,6 +1,7 @@
 package com.agile.agile_project.controller;
 
 import com.agile.agile_project.dto.LoginRequest;
+import com.agile.agile_project.exception.InvalidCredentialsException;
 import com.agile.agile_project.model.User;
 import com.agile.agile_project.repository.UserRepository;
 import com.agile.agile_project.security.JwtUtil;
@@ -30,11 +31,12 @@ public class AuthController {
     @PostMapping("/login")
     public String login(@RequestBody LoginRequest loginRequest) {
 
+        // Meme reponse pour un utilisateur inconnu ou un mauvais mot de passe
         User user = userRepository.findByUsername(loginRequest.getUsername())
-                .orElseThrow();
+                .orElseThrow(InvalidCredentialsException::new);
 
         if (!encoder.matches(loginRequest.getPassword(), user.getPassword())) {
-            throw new RuntimeException("Invalid credentials");
+            throw new InvalidCredentialsException();
         }
 
         return jwtUtil.generateToken(user);

@@ -1,6 +1,7 @@
 package com.agile.agile_project.model;
 
 import com.agile.agile_project.model.enums.Role;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 
 @Entity
@@ -12,6 +13,7 @@ public class User {
 
     private String username;
     private String email;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) // lu a l'inscription, jamais renvoye
     private String password;
 
     @Enumerated(EnumType.STRING)

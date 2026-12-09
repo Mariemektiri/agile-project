@@ -45,6 +45,9 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**",
                                 "/actuator/prometheus").permitAll()
 
+                        // 🔓 PAGE D'ERREUR (sinon une erreur 500 est renvoyee au client en 403)
+                        .requestMatchers("/error").permitAll()
+
                         // 🔓 AUTH
                         .requestMatchers("/api/auth/**").permitAll()
 
