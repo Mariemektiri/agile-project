@@ -23,6 +23,8 @@ export const PERMISSIONS = {
   // /api/sprints/** : hasRole('SCRUM_MASTER') dans SecurityConfig (lecture comprise)
   // + POST /api/sprint-backlogs et PUT /api/user-stories/{id}/assign-to-sprint : hasRole('SCRUM_MASTER')
   manageSprint: ["SCRUM_MASTER"],
+  // GET /api/user-stories : hasAnyRole('PO','SCRUM_MASTER') (le DEV n'y a pas accès)
+  viewDashboard: ["PO", "SCRUM_MASTER"],
   // PUT /api/tasks/{id}/status : hasRole('DEV')
   changeTaskStatus: ["DEV"],
 } as const satisfies Record<string, readonly Role[]>;
