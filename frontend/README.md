@@ -148,7 +148,7 @@ Tous les chiffres viennent de `GET /api/user-stories`. Le Scrum Master lit aussi
 - **Vélocité par sprint** :
   - graphique en barres Recharts, avec une infobulle au survol et un tableau « Voir les données » ;
   - la vélocité est le **nombre de stories au statut « Terminée »** dans chaque sprint. L'API n'a pas de points d'estimation : ce ne sont donc pas des points. Le statut compté est le statut actuel, car l'API ne date pas la fin d'une story.
-- **Burndown : non affiché.** L'API n'enregistre pas la date des changements de statut, ce qui empêche de calculer le travail restant jour par jour. La page l'indique au lieu d'afficher des chiffres inventés.
+- **Burndown : non affiché.** Le tableau de bord n'utilise pas encore l'endpoint `GET /api/sprints/{id}/burndown` ajouté côté API ; la page indique que le burndown n'est pas disponible au lieu d'afficher des chiffres inventés.
 
 Différences selon le rôle :
 
@@ -204,5 +204,5 @@ Le fichier `backend-proxy.test.ts` couvre aussi les réponses `502` et `504` du 
 - Un projet inexistant (`/projects/999`) affiche « Erreur HTTP 500 », parce que l'API répond `500` au lieu de `404`.
 - Le relais vérifie lui-même l'expiration du jeton. Un jeton altéré mais pas encore expiré est refusé par l'API : `401` avec la branche `fix/jwt-401`, `500` sans elle.
 - L'API ne permet ni de supprimer un sprint ni de retirer une user story d'un sprint.
-- Pas de burndown ni de vélocité en points : l'API ne fournit ni historique daté des statuts ni estimation des stories.
+- Pas de burndown ni de vélocité en points : l'API fournit maintenant le burndown et le champ `storyPoints`, mais l'interface ne les utilise pas encore.
 - L'interface ne crée pas de tâches. Le DEV, seul autorisé à en créer, n'a pas accès en lecture aux user stories ni aux sprint backlogs, et ne peut donc pas choisir à quoi rattacher une tâche.
