@@ -67,6 +67,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/user-stories/**")
                         .hasRole("PO")
 
+                        // 📉 BURNDOWN (tous les roles authentifies, avant la regle des sprints)
+                        .requestMatchers(HttpMethod.GET, "/api/sprints/*/burndown")
+                        .authenticated()
+
                         // 🏃 SPRINT (SCRUM MASTER)
                         .requestMatchers("/api/sprints/**")
                         .hasRole("SCRUM_MASTER")

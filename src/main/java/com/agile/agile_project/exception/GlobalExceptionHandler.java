@@ -34,6 +34,17 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(SprintNotFoundException.class)
+    public ResponseEntity<?> handleSprintNotFound(SprintNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "error", "SPRINT_NOT_FOUND",
+                        "message", ex.getMessage()
+                )
+        );
+    }
+
     @ExceptionHandler(BusinessRuleException.class)
     public ResponseEntity<?> handleBusinessRule(BusinessRuleException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
