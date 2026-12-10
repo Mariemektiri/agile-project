@@ -1,25 +1,24 @@
-# Agile Project API
+# Agile Project
 
 [![CI](https://github.com/Mariemektiri/agile-project/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Mariemektiri/agile-project/actions/workflows/ci.yml)
 
-API REST de gestion de projets Agile (Scrum) : epics, user stories, product backlog, sprint backlog, sprints et tâches, avec authentification JWT et contrôle d'accès par rôles. L'application se lance avec Docker Compose ou sur Kubernetes, expose des métriques Prometheus visualisées dans Grafana, et peut proposer des user stories à partir d'une description libre grâce à un LLM.
+Application de gestion de projets Agile (Scrum) : une API REST Spring Boot et une interface web Next.js. Elle couvre le product backlog, les epics, les user stories, les sprints et les tâches, avec une authentification JWT et des droits par rôle. Elle se lance avec Docker Compose ou sur Kubernetes, et expose des métriques Prometheus visualisées dans Grafana.
+
+![Tableau de bord d'un sprint](docs/screenshots/tableau-de-bord.png)
 
 ## Sommaire
 
 - [Présentation](#présentation)
-- [Architecture](#architecture)
+- [Fonctionnalités](#fonctionnalités)
 - [Stack technique](#stack-technique)
-- [Démarrage](#démarrage)
-- [Historique des statuts et burndown](#historique-des-statuts-et-burndown)
-- [Génération de user stories](#génération-de-user-stories)
-- [Déploiement Kubernetes](#déploiement-kubernetes)
-- [Monitoring](#monitoring)
-- [Frontend](#frontend)
+- [Installation](#installation)
 - [Tests](#tests)
-- [Intégration continue](#intégration-continue)
+- [Captures d'écran](#captures-décran)
 - [Limites connues](#limites-connues)
 
 ## Présentation
+
+Une équipe Scrum y suit son travail, du product backlog jusqu'au burndown du sprint. Chaque membre se connecte avec un rôle, qui détermine ce qu'il voit et ce qu'il peut modifier, dans l'API comme dans l'interface.
 
 ### Rôles
 
@@ -36,7 +35,20 @@ API REST de gestion de projets Agile (Scrum) : epics, user stories, product back
 - Une tâche ne peut être affectée qu'à un utilisateur de rôle `DEV` (réponse `400`).
 - Le mot de passe est chiffré (BCrypt) et n'apparaît jamais dans les réponses.
 
-### Endpoints principaux
+## Fonctionnalités
+
+### Interface web
+
+- **Connexion** : le JWT renvoyé par l'API est gardé dans un cookie httpOnly, illisible par le JavaScript du navigateur. Les pages sont protégées et chaque rôle arrive sur sa page : projets pour le PO et le Scrum Master, sprint en cours pour le développeur.
+- **Projets** : liste et création des projets (product backlogs), des epics et des user stories.
+- **Backlog** : recherche, filtres par statut, priorité MoSCoW et epic, tri. Les stories se réordonnent par glisser-déposer, à la souris ou au clavier, et leur priorité MoSCoW se change depuis la liste.
+- **Sprint en cours** : tableau à trois colonnes (À faire, En cours, Terminé). Les cartes se déplacent par glisser-déposer ou avec des boutons utilisables au clavier, et la barre d'avancement montre la part des tâches terminées et le temps écoulé. Le Scrum Master crée les sprints et y affecte les stories.
+- **Tableau de bord** : stories du sprint par statut, vélocité par sprint (nombre de stories terminées) et burndown calculé par l'API. Chaque graphique a un tableau « Voir les données ».
+- **Accessibilité et responsive** : libellés sur tous les champs, contrastes vérifiés avec axe-core, navigation au clavier, mise en page adaptée aux écrans de 375 px.
+
+Le détail des pages, des droits et des choix techniques est dans [frontend/README.md](frontend/README.md).
+
+### API REST
 
 | Ressource | Chemin |
 |-----------|--------|
@@ -53,115 +65,13 @@ Les appels (sauf inscription et login) demandent l'en-tête `Authorization: Bear
 
 ![Swagger UI](docs/screenshots/swagger-ui.png)
 
-## Architecture
+### Historique des statuts et burndown
 
-```mermaid
-flowchart LR
-    client([Client HTTP]) --> ingress[Ingress nginx<br/>agile.local]
-    subgraph cluster[Cluster Kubernetes]
-        ingress --> svc[Service agile-api<br/>port 80]
-        svc --> api
-        subgraph api[Pod agile-api - Spring Boot]
-            direction TB
-            sec[Filtre JWT<br/>Spring Security] --> ctrl[Contrôleurs REST]
-            ctrl --> srv[Services]
-            srv --> repo[Repositories JPA]
-        end
-        repo --> mysql[(MySQL 8.0<br/>StatefulSet + volume 1 Gi)]
-        prom[Prometheus] -- scrape :8081/actuator/prometheus --> api
-        graf[Grafana] --> prom
-    end
-    srv -. optionnel .-> llm[API de LLM<br/>génération de stories]
-    gha[GitHub Actions] -- image par commit --> ghcr[(ghcr.io)]
-```
-
-L'application suit une architecture en couches : `controller` → `service` → `repository`, avec des DTO pour certains échanges et une gestion centralisée des erreurs (`GlobalExceptionHandler`). Les endpoints Actuator (santé, métriques) sont servis sur un port dédié, `8081`, qui n'est pas routé par l'Ingress.
-
-Deux patrons de conception sont utilisés :
-
-- **Strategy** (`strategy/moscow`) : la priorisation MoSCoW (MUST, SHOULD, COULD, WONT) est appliquée par une stratégie dédiée à chaque niveau.
-- **Observer** (`event` et `observer`) : un événement est publié à chaque changement de statut d'une user story, et des observateurs réagissent. `StatusHistoryObserver` enregistre ce changement dans la table `status_history`.
-
-## Stack technique
-
-| Domaine | Outils |
-|---------|--------|
-| Langage et framework | Java 17, Spring Boot 4.0.1 (Web MVC, Data JPA, Security, Validation, Actuator) |
-| Base de données | MySQL 8.0, migrations Flyway |
-| Sécurité | JWT (jjwt 0.11.5), BCrypt |
-| Documentation d'API | springdoc-openapi 3.0.3 (Swagger UI) |
-| Génération de stories | SDK Java officiel d'Anthropic 3.16.0 |
-| Observabilité | Micrometer, Prometheus, Grafana (chart Helm `kube-prometheus-stack`) |
-| Tests | JUnit 5, Mockito, Testcontainers 2.0.3, JaCoCo 0.8.14 |
-| Conteneurs et déploiement | Docker, Docker Compose, Kubernetes (minikube), Kustomize, Helm |
-| CI/CD | GitHub Actions, GitHub Container Registry (ghcr.io) |
-
-## Démarrage
-
-### Avec Docker Compose
-
-```bash
-docker compose up --build
-```
-
-Trois services démarrent :
-
-- `db` : MySQL 8.0 ;
-- `app` : l'API ;
-- `frontend` : l'interface Next.js, construite depuis `frontend/Dockerfile`.
-
-L'interface est sur `http://localhost:3000`. Elle appelle l'API par le réseau compose (`API_URL=http://app:8080`). L'API écoute sur `http://localhost:8080` et Actuator sur `http://localhost:8081`. Le mot de passe MySQL se définit avec `DB_PASSWORD` (valeur par défaut : `changeme`) :
-
-```bash
-DB_PASSWORD=monMotDePasse docker compose up --build
-```
-
-Vérifié avec une base vierge : MySQL est sain, `/actuator/health` répond `200`, le frontend est sain (sa sonde lit `/login`), et les 11 parcours Playwright passent contre cette pile. Sur le poste de test, les ports 3306 et 8080 étaient déjà pris : la vérification a donc remappé les ports côté hôte avec un fichier d'override.
-
-### En local
-
-Il faut un serveur MySQL. La connexion se configure par variables d'environnement :
-
-| Variable | Valeur par défaut |
-|----------|-------------------|
-| `DB_URL` | `jdbc:mysql://localhost:3306/agile_db?createDatabaseIfNotExist=true` |
-| `DB_USERNAME` | `root` |
-| `DB_PASSWORD` | (vide) |
-| `MANAGEMENT_PORT` | `8081` |
-
-```bash
-./mvnw spring-boot:run
-```
-
-### Schéma de la base
-
-Le schéma est créé par les migrations Flyway de `src/main/resources/db/migration`, appliquées au démarrage. Hibernate vérifie seulement que les entités correspondent (`ddl-auto=validate`).
-
-| Version | Contenu |
-|---------|---------|
-| V1 | schéma initial, identique à celui que Hibernate créait auparavant |
-| V2 | table `status_history` |
-| V3 | colonne `story_points` sur `user_story` |
-
-Une base existante créée avant Flyway est marquée en V1 au premier démarrage (`baseline-on-migrate`), puis reçoit V2 et V3. Ce passage a été vérifié sur une copie de la base du cluster minikube.
-
-### Premier appel
-
-```bash
-# Inscription puis login (le login renvoie le JWT)
-curl -X POST http://localhost:8080/api/auth/register -H "Content-Type: application/json" \
-  -d '{"username":"alice","email":"alice@example.com","password":"motdepasse","role":"PO"}'
-curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" \
-  -d '{"username":"alice","password":"motdepasse"}'
-```
-
-## Historique des statuts et burndown
-
-### Historique
+#### Historique
 
 Chaque changement de statut d'une user story est enregistré dans `status_history` : story, ancien statut, nouveau statut, date et nom de l'utilisateur authentifié. La création d'une story avec un statut est enregistrée aussi, avec un ancien statut vide. Un statut inchangé ou un changement refusé (par exemple `DONE` sans tâche) ne crée pas de ligne. L'enregistrement se fait dans la même transaction que le changement de statut. La date est celle du fuseau horaire du serveur.
 
-### Burndown
+#### Burndown
 
 `GET /api/sprints/{id}/burndown` renvoie, pour chaque jour du sprint (début et fin inclus) :
 
@@ -186,7 +96,7 @@ Cet exemple est le scénario de référence des tests (`BurndownCalculatorTest`,
 
 Réponses d'erreur : `404` si le sprint n'existe pas, `400` si le sprint n'a pas de dates ou si la fin précède le début, `403` sans jeton.
 
-### Données antérieures à l'historique
+#### Données antérieures à l'historique
 
 Les changements faits avant la migration V2 n'ont pas de date. Le calcul les traite ainsi :
 
@@ -196,7 +106,7 @@ Les changements faits avant la migration V2 n'ont pas de date. Le calcul les tra
 
 Il n'existe pas d'historique des affectations aux sprints. Le burndown prend les stories affectées au sprint au moment de l'appel, comme si elles l'étaient depuis le premier jour.
 
-## Génération de user stories
+### Génération de user stories
 
 `POST /api/user-stories/generate` (rôle `PO`) propose des user stories à partir d'une description libre :
 
@@ -237,7 +147,144 @@ Avec Docker Compose, les variables `ANTHROPIC_API_KEY` et `STORY_GENERATION_FALL
 STORY_GENERATION_FALLBACK_ENABLED=true docker compose up --build
 ```
 
-## Déploiement Kubernetes
+## Stack technique
+
+| Domaine | Outils |
+|---------|--------|
+| API | Java 17, Spring Boot 4.0.1 (Web MVC, Data JPA, Security, Validation, Actuator) |
+| Interface web | Next.js 16.5 (App Router), React 19.3, TypeScript 5, Tailwind CSS 4.3, Recharts 3, dnd-kit, React Hook Form et zod, client typé openapi-fetch |
+| Base de données | MySQL 8.0, migrations Flyway |
+| Sécurité | JWT (jjwt 0.11.5), BCrypt |
+| Documentation d'API | springdoc-openapi 3.0.3 (Swagger UI) |
+| Génération de stories | SDK Java officiel d'Anthropic 3.16.0 |
+| Observabilité | Micrometer, Prometheus, Grafana (chart Helm `kube-prometheus-stack`) |
+| Tests | API : JUnit 5, Mockito, Testcontainers 2.0.3, JaCoCo 0.8.14 ; interface : Vitest 5, React Testing Library, Playwright 1.65, axe-core |
+| Conteneurs et déploiement | Docker, Docker Compose, Kubernetes (minikube), Kustomize, Helm |
+| CI/CD | GitHub Actions, GitHub Container Registry (ghcr.io) |
+
+### Architecture
+
+```mermaid
+flowchart LR
+    browser([Navigateur]) --> ingfront[Ingress nginx<br/>app.agile.local]
+    client([Client HTTP]) --> ingress[Ingress nginx<br/>agile.local]
+    subgraph cluster[Cluster Kubernetes]
+        ingfront --> front[Pod agile-frontend<br/>Next.js]
+        front -- API_URL --> svc
+        ingress --> svc[Service agile-api<br/>port 80]
+        svc --> api
+        subgraph api[Pod agile-api - Spring Boot]
+            direction TB
+            sec[Filtre JWT<br/>Spring Security] --> ctrl[Contrôleurs REST]
+            ctrl --> srv[Services]
+            srv --> repo[Repositories JPA]
+        end
+        repo --> mysql[(MySQL 8.0<br/>StatefulSet + volume 1 Gi)]
+        prom[Prometheus] -- scrape :8081/actuator/prometheus --> api
+        graf[Grafana] --> prom
+    end
+    srv -. optionnel .-> llm[API de LLM<br/>génération de stories]
+    gha[GitHub Actions] -- image par commit --> ghcr[(ghcr.io)]
+```
+
+Le navigateur ne parle qu'au frontend : le serveur Next.js appelle l'API avec le JWT de la session, conservé dans un cookie httpOnly.
+
+L'API suit une architecture en couches : `controller` → `service` → `repository`, avec des DTO pour certains échanges et une gestion centralisée des erreurs (`GlobalExceptionHandler`). Les endpoints Actuator (santé, métriques) sont servis sur un port dédié, `8081`, qui n'est pas routé par l'Ingress.
+
+Deux patrons de conception sont utilisés :
+
+- **Strategy** (`strategy/moscow`) : la priorisation MoSCoW (MUST, SHOULD, COULD, WONT) est appliquée par une stratégie dédiée à chaque niveau.
+- **Observer** (`event` et `observer`) : un événement est publié à chaque changement de statut d'une user story, et des observateurs réagissent. `StatusHistoryObserver` enregistre ce changement dans la table `status_history`.
+
+## Installation
+
+### Avec Docker Compose
+
+```bash
+docker compose up --build
+```
+
+Trois services démarrent :
+
+- `db` : MySQL 8.0 ;
+- `app` : l'API ;
+- `frontend` : l'interface Next.js, construite depuis `frontend/Dockerfile`.
+
+L'interface est sur `http://localhost:3000`. Elle appelle l'API par le réseau compose (`API_URL=http://app:8080`). L'API écoute sur `http://localhost:8080` et Actuator sur `http://localhost:8081`. Le mot de passe MySQL se définit avec `DB_PASSWORD` (valeur par défaut : `changeme`) :
+
+```bash
+DB_PASSWORD=monMotDePasse docker compose up --build
+```
+
+Vérifié avec une base vierge : MySQL est sain, `/actuator/health` répond `200`, le frontend est sain (sa sonde lit `/login`), et les 11 parcours Playwright passent contre cette pile. Sur le poste de test, les ports 3306 et 8080 étaient déjà pris : la vérification a donc remappé les ports côté hôte avec un fichier d'override.
+
+### Données de démonstration
+
+Le script [scripts/donnees-demo.mjs](scripts/donnees-demo.mjs) remplit une base vide avec des données **fictives** : une équipe de quatre personnes inventées, un projet « Réservation de salles de réunion », 3 epics, 16 user stories et 3 sprints (deux terminés, un en cours). Les captures d'écran de ce README ont été prises sur ces données.
+
+```bash
+docker compose up -d --build
+node scripts/donnees-demo.mjs      # Node 22 ; API attendue sur http://localhost:8080 (variable DEMO_API)
+```
+
+Tout est créé par l'API, avec les vrais rôles et les vraies règles métier. Une seule étape passe par la base : l'API date chaque changement de statut de l'instant présent, ce qui donnerait un burndown d'un seul jour. Le script recale donc ensuite en SQL les dates de l'historique des statuts (`status_history`) sur les jours des sprints, via `docker compose exec db`.
+
+| Compte | Rôle |
+|--------|------|
+| `camille.po` | Product Owner |
+| `julien.sm` | Scrum Master |
+| `sarah.dev` | Développeur |
+| `karim.dev` | Développeur |
+
+Mot de passe commun : `Demo#2026`. Les dates des sprints sont calculées à partir du jour où le script est lancé. Pour repartir de zéro : `docker compose down -v`.
+
+### En local
+
+Il faut un serveur MySQL. La connexion se configure par variables d'environnement :
+
+| Variable | Valeur par défaut |
+|----------|-------------------|
+| `DB_URL` | `jdbc:mysql://localhost:3306/agile_db?createDatabaseIfNotExist=true` |
+| `DB_USERNAME` | `root` |
+| `DB_PASSWORD` | (vide) |
+| `MANAGEMENT_PORT` | `8081` |
+
+```bash
+./mvnw spring-boot:run
+```
+
+Pour l'interface, dans un autre terminal :
+
+```bash
+cd frontend
+cp .env.example .env.local   # API_URL=http://localhost:8080 si l'API tourne en local
+npm install
+npm run dev                  # http://localhost:3000
+```
+
+### Schéma de la base
+
+Le schéma est créé par les migrations Flyway de `src/main/resources/db/migration`, appliquées au démarrage. Hibernate vérifie seulement que les entités correspondent (`ddl-auto=validate`).
+
+| Version | Contenu |
+|---------|---------|
+| V1 | schéma initial, identique à celui que Hibernate créait auparavant |
+| V2 | table `status_history` |
+| V3 | colonne `story_points` sur `user_story` |
+
+Une base existante créée avant Flyway est marquée en V1 au premier démarrage (`baseline-on-migrate`), puis reçoit V2 et V3. Ce passage a été vérifié sur une copie de la base du cluster minikube.
+
+### Premier appel
+
+```bash
+# Inscription puis login (le login renvoie le JWT)
+curl -X POST http://localhost:8080/api/auth/register -H "Content-Type: application/json" \
+  -d '{"username":"alice","email":"alice@example.com","password":"motdepasse","role":"PO"}'
+curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" \
+  -d '{"username":"alice","password":"motdepasse"}'
+```
+
+### Déploiement Kubernetes
 
 Les manifestes sont dans `k8s/` :
 
@@ -255,7 +302,7 @@ Les manifestes sont dans `k8s/` :
 | `frontend-ingress.yaml` | Ingress nginx sur l'hôte `app.agile.local` vers le Service du frontend ; l'Ingress de l'API ne change pas |
 | `kustomization.yaml` | liste des manifestes appliqués par `kubectl apply -k k8s` (sans le Secret) |
 
-### Installation sur minikube
+#### Installation sur minikube
 
 Prérequis : Docker, `kubectl` et `minikube`.
 
@@ -297,7 +344,7 @@ Même principe pour le frontend, avec `agile-frontend:1.0` et `deployment/agile-
 
 ![kubectl get pods](docs/screenshots/kubectl-get-pods.png)
 
-### Vérifier que l'API répond
+#### Vérifier que l'API répond
 
 Via l'Ingress, depuis le nœud minikube :
 
@@ -315,7 +362,7 @@ curl http://localhost:18081/actuator/health
 
 Swagger UI est alors disponible sur `http://localhost:18080/swagger-ui/index.html`.
 
-### Ouvrir l'interface
+#### Ouvrir l'interface
 
 Le frontend est servi par l'Ingress sur l'hôte `app.agile.local`. Avec le driver Docker, depuis le poste, passer par un port-forward du contrôleur nginx et ajouter `127.0.0.1 app.agile.local` au fichier hosts :
 
@@ -328,16 +375,16 @@ L'Ingress sert l'interface en HTTP simple, sur un hôte autre que `localhost`. L
 
 Vérifié sur minikube : le pod est prêt, et les 11 parcours Playwright passent via l'Ingress (`E2E_BASE_URL=http://app.agile.local:18088`). Chrome y résolvait `app.agile.local` vers 127.0.0.1 avec l'option `--host-resolver-rules`, sans modifier le fichier hosts.
 
-## Monitoring
+### Monitoring
 
-### Santé et métriques
+#### Santé et métriques
 
 | Endpoint (port `8081`) | Contenu |
 |------------------------|---------|
 | `GET /actuator/health` | état de l'application et de la base (utilisé par les sondes Kubernetes) |
 | `GET /actuator/prometheus` | métriques Micrometer au format Prometheus : requêtes HTTP avec histogramme de latence, mémoire JVM, pool de connexions HikariCP… |
 
-### Prometheus et Grafana
+#### Prometheus et Grafana
 
 Le dossier `monitoring/` contient :
 
@@ -381,25 +428,9 @@ Dashboard « Agile Project API » pendant un trafic de test (lectures, création
 
 ![Dashboard Grafana](docs/screenshots/grafana-dashboard.png)
 
-## Frontend
-
-Le dossier [`frontend/`](frontend/) contient une interface Next.js 16 (TypeScript, Tailwind CSS). Elle propose :
-
-- la connexion, avec le JWT stocké dans un cookie httpOnly ;
-- des pages protégées ;
-- l'affichage de l'utilisateur et de son rôle ;
-- un client API typé, généré depuis `/v3/api-docs`.
-
-```bash
-cd frontend
-cp .env.example .env.local   # API_URL=http://localhost:18080
-npm install
-npm run dev                  # http://localhost:3000
-```
-
-Le fonctionnement détaillé est décrit dans [frontend/README.md](frontend/README.md).
-
 ## Tests
+
+### API
 
 ```bash
 ./mvnw test      # tests
@@ -417,7 +448,20 @@ Docker doit être démarré : les tests d'intégration lancent une base MySQL 8.
 
 Dernière exécution (`./mvnw verify`) : 73 tests, 0 échec ; couverture JaCoCo de 68,5 % des lignes (608/888) et 78,1 % des branches (100/128).
 
-## Intégration continue
+### Interface web
+
+```bash
+cd frontend
+npm run lint && npm run typecheck && npm test   # ESLint, typage, Vitest
+npm run test:e2e                                # Playwright, API démarrée sur API_URL
+```
+
+- **Vitest** : 111 tests, dont 87 tests de logique (session, relais vers l'API, backlog, sprint, tableau de bord, validation) et 24 tests de composants avec React Testing Library.
+- **Playwright** : 11 parcours de bout en bout sur la vraie API (connexion, création d'une story, déplacement d'une carte à la souris et au clavier) et des vérifications d'accessibilité (axe-core en thème clair et sombre, largeur de 375 px, clavier).
+
+Le détail est dans [frontend/README.md](frontend/README.md#tests).
+
+### Intégration continue
 
 Le workflow `.github/workflows/ci.yml` contient cinq jobs :
 
@@ -440,6 +484,32 @@ Le job `deploy` vérifie que le déploiement Kubernetes fonctionne ; il ne dépl
 Run du workflow sur `master` après le merge de la pull request #3 (le job `deploy` est ignoré sur un simple push, comme prévu) :
 
 ![Pipeline GitHub Actions](docs/screenshots/github-actions.png)
+
+## Captures d'écran
+
+Prises avec Playwright dans Chrome (fenêtre de 1440 × 900), sur l'application lancée avec Docker Compose et les [données de démonstration](#données-de-démonstration). Le script [frontend/scripts/captures.mjs](frontend/scripts/captures.mjs) les régénère.
+
+### Connexion
+
+![Page de connexion](docs/screenshots/connexion.png)
+
+### Backlog
+
+Vue de la Product Owner : 16 stories dans l'ordre du backlog, avec statut, epic et priorité MoSCoW.
+
+![Backlog du projet](docs/screenshots/backlog.png)
+
+### Tableau du sprint
+
+Vue d'une développeuse : les 13 tâches du sprint 3, dont 8 terminées.
+
+![Tableau du sprint en cours](docs/screenshots/tableau-sprint.png)
+
+### Tableau de bord
+
+Vue du Scrum Master : le sprint 3 compte 6 stories, dont 3 terminées ; il reste 12 story points sur 26.
+
+![Tableau de bord](docs/screenshots/tableau-de-bord.png)
 
 ## Limites connues
 
