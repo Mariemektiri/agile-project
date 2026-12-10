@@ -487,11 +487,23 @@ Run du workflow sur `master` après le merge de la pull request #3 (le job `depl
 
 ## Captures d'écran
 
-Prises avec Playwright dans Chrome (fenêtre de 1440 × 900), sur l'application lancée avec Docker Compose et les [données de démonstration](#données-de-démonstration). Le script [frontend/scripts/captures.mjs](frontend/scripts/captures.mjs) les régénère.
+Prises avec Playwright dans Chrome (fenêtre de 1440 × 900, ou 375 × 812 pour la version mobile), sur l'application lancée avec Docker Compose et les [données de démonstration](#données-de-démonstration). Le script [frontend/scripts/captures.mjs](frontend/scripts/captures.mjs) les régénère.
 
 ### Connexion
 
 ![Page de connexion](docs/screenshots/connexion.png)
+
+### Détail d'un projet
+
+Les 3 epics du projet avec leurs user stories (statut, MoSCoW, priorité), puis les stories sans epic.
+
+![Détail du projet](docs/screenshots/projet-detail.png)
+
+### Création d'une user story
+
+Le titre est obligatoire : l'erreur s'affiche sous le champ, sans appel à l'API.
+
+![Formulaire de création d'une user story](docs/screenshots/nouvelle-story.png)
 
 ### Backlog
 
@@ -505,11 +517,33 @@ Vue d'une développeuse : les 13 tâches du sprint 3, dont 8 terminées.
 
 ![Tableau du sprint en cours](docs/screenshots/tableau-sprint.png)
 
+### Sprint vu par le Scrum Master
+
+Tableau en lecture seule (l'API réserve le changement de statut des tâches aux développeurs), bouton « Nouveau sprint », et affectation des stories du projet au sprint.
+
+![Page du sprint vue par le Scrum Master](docs/screenshots/sprint-scrum-master.png)
+
 ### Tableau de bord
 
 Vue du Scrum Master : le sprint 3 compte 6 stories, dont 3 terminées ; il reste 12 story points sur 26.
 
 ![Tableau de bord](docs/screenshots/tableau-de-bord.png)
+
+### Burndown et ses données
+
+Le tableau « Voir les données » reprend les valeurs renvoyées par `GET /api/sprints/{id}/burndown` ; les jours à venir n'ont pas encore de restant réel.
+
+![Burndown avec le tableau des données](docs/screenshots/burndown-donnees.png)
+
+### Version mobile
+
+Sur un écran de 375 px, la barre latérale devient un bandeau et les colonnes s'empilent.
+
+<p>
+  <img src="docs/screenshots/mobile-sprint.png" alt="Tableau du sprint sur mobile" width="300">
+  &nbsp;
+  <img src="docs/screenshots/mobile-tableau-de-bord.png" alt="Tableau de bord sur mobile" width="300">
+</p>
 
 ## Limites connues
 
