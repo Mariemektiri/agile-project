@@ -37,7 +37,7 @@ En production : `npm run build` puis `npm start`.
 |---|---|
 | `npm run dev` | Serveur de développement |
 | `npm run build` | Build de production (avec vérification TypeScript) |
-| `npm start` | Démarre le build de production |
+| `npm start` | Démarre le build de production avec `next start`. Next avertit que cette commande n'est pas prévue pour `output: "standalone"` ; elle répond quand même. Le serveur de l'image est `node .next/standalone/server.js`. |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Génère les types des routes (`next typegen`) puis vérifie le typage (`tsc --noEmit`) |
 | `npm test` | Tests unitaires et tests de composants (Vitest) |
@@ -242,7 +242,7 @@ Tests de composants (l'API est simulée avec `vi.mock`) :
 
 ### Parcours de bout en bout (Playwright)
 
-Les parcours tournent sur la **vraie API**, sans simulation : elle doit répondre sur `API_URL` (par défaut `http://localhost:18080`). Chaque test crée ses propres utilisateurs PO, SM et DEV, un projet, un sprint qui commence le jour même, une story et une tâche, via l'API (`e2e/fixtures.ts`). Playwright construit le frontend puis le sert sur le port 3100, qui doit être libre.
+Les parcours tournent sur la **vraie API**, sans simulation : elle doit répondre sur `API_URL` (par défaut `http://localhost:18080`). Chaque test crée ses propres utilisateurs PO, SM et DEV, un projet, un sprint qui commence le jour même, une story et une tâche, via l'API (`e2e/fixtures.ts`). Playwright construit le frontend puis le sert sur le port 3100, qui doit être libre, avec le serveur standalone (`node .next/standalone/server.js`) qui tourne aussi dans l'image Docker.
 
 ```bash
 npm run test:e2e                                  # utilise le Chrome installé
