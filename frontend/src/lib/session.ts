@@ -60,3 +60,15 @@ export function readValidSession(
   const session = decodeSession(token);
   return session && !isExpired(session, nowMs) ? session : null;
 }
+
+/**
+ * Attribut Secure du cookie de session. Actif en production, sauf si
+ * COOKIE_SECURE vaut "false" : nécessaire quand l'interface est servie en
+ * HTTP simple sur un autre hôte que localhost (Ingress minikube), car le
+ * navigateur refuse alors un cookie Secure.
+ */
+export function isCookieSecure(env: { NODE_ENV?: string; COOKIE_SECURE?: string } = process.env): boolean {
+  if (env.COOKIE_SECURE === "false") return false;
+  if (env.COOKIE_SECURE === "true") return true;
+  return env.NODE_ENV === "production";
+}

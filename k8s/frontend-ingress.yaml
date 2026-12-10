@@ -1,0 +1,19 @@
+# Hote distinct de celui de l'API (agile.local), dont l'Ingress reste inchange
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agile-frontend
+  namespace: agile-project
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: app.agile.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: agile-frontend
+                port:
+                  name: http

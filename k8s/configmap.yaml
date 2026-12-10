@@ -6,3 +6,7 @@ metadata:
 data:
   MYSQL_DATABASE: agile_db
   DB_URL: jdbc:mysql://mysql:3306/agile_db?allowPublicKeyRetrieval=true&useSSL=false
+  # Frontend : URL de l'API vue depuis le cluster (Service agile-api, port 80)
+  API_URL: http://agile-api
+  # L'Ingress sert le frontend en HTTP simple : un cookie Secure serait refuse par le navigateur
+  COOKIE_SECURE: "false"

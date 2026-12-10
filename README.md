@@ -104,11 +104,19 @@ Deux patrons de conception sont utilisés :
 docker compose up --build
 ```
 
-L'API écoute sur `http://localhost:8080` et Actuator sur `http://localhost:8081`. Le mot de passe MySQL se définit avec `DB_PASSWORD` (valeur par défaut : `changeme`) :
+Trois services démarrent :
+
+- `db` : MySQL 8.0 ;
+- `app` : l'API ;
+- `frontend` : l'interface Next.js, construite depuis `frontend/Dockerfile`.
+
+L'interface est sur `http://localhost:3000`. Elle appelle l'API par le réseau compose (`API_URL=http://app:8080`). L'API écoute sur `http://localhost:8080` et Actuator sur `http://localhost:8081`. Le mot de passe MySQL se définit avec `DB_PASSWORD` (valeur par défaut : `changeme`) :
 
 ```bash
 DB_PASSWORD=monMotDePasse docker compose up --build
 ```
+
+Vérifié avec une base vierge : MySQL est sain, `/actuator/health` répond `200`, le frontend est sain (sa sonde lit `/login`), et les 11 parcours Playwright passent contre cette pile. Sur le poste de test, les ports 3306 et 8080 étaient déjà pris : la vérification a donc remappé les ports côté hôte avec un fichier d'override.
 
 ### En local
 
@@ -236,12 +244,15 @@ Les manifestes sont dans `k8s/` :
 | Fichier | Contenu |
 |---------|---------|
 | `namespace.yaml` | namespace `agile-project` |
-| `configmap.yaml` | nom de la base et URL JDBC |
+| `configmap.yaml` | nom de la base, URL JDBC, et pour le frontend `API_URL` (`http://agile-api`) et `COOKIE_SECURE` (`false`) |
 | `secret.example.yaml` | modèle du Secret (mots de passe MySQL) ; le vrai `secret.yaml` n'est pas versionné |
 | `mysql-statefulset.yaml` | StatefulSet MySQL 8.0 avec volume persistant de 1 Gi et Service headless `mysql` |
 | `api-deployment.yaml` | Deployment de l'API : initContainer qui attend MySQL, sondes readiness et liveness sur `/actuator/health`, requests et limits de ressources |
 | `api-service.yaml` | Service `agile-api` : port `80` (API) et `8081` (Actuator) |
 | `ingress.yaml` | Ingress nginx sur l'hôte `agile.local` vers le port `80` du Service |
+| `frontend-deployment.yaml` | Deployment du frontend : `API_URL` et `COOKIE_SECURE` lus dans le ConfigMap, sondes readiness et liveness sur `/login`, requests et limits de ressources, exécution non root (uid 1000) sans élévation de privilèges |
+| `frontend-service.yaml` | Service `agile-frontend` : port `80` vers le port `3000` du conteneur |
+| `frontend-ingress.yaml` | Ingress nginx sur l'hôte `app.agile.local` vers le Service du frontend ; l'Ingress de l'API ne change pas |
 | `kustomization.yaml` | liste des manifestes appliqués par `kubectl apply -k k8s` (sans le Secret) |
 
 ### Installation sur minikube
@@ -253,9 +264,11 @@ Prérequis : Docker, `kubectl` et `minikube`.
 minikube start --driver=docker --cpus=4 --memory=6144
 minikube addons enable ingress
 
-# 2. Construire l'image et la charger dans minikube
+# 2. Construire les images et les charger dans minikube
 docker build -t agile-project:1.0 .
+docker build -t agile-frontend:1.0 frontend
 minikube image load agile-project:1.0
+minikube image load agile-frontend:1.0
 
 # 3. Créer le Secret : copier le modèle puis remplacer les valeurs "a-remplacer"
 cp k8s/secret.example.yaml k8s/secret.yaml
@@ -265,9 +278,10 @@ kubectl apply -f k8s/namespace.yaml
 kubectl apply -f k8s/secret.yaml
 kubectl apply -k k8s
 
-# 5. Attendre que MySQL puis l'API soient prêts
+# 5. Attendre que MySQL, l'API et le frontend soient prêts
 kubectl -n agile-project rollout status statefulset/mysql --timeout=300s
 kubectl -n agile-project rollout status deployment/agile-api --timeout=400s
+kubectl -n agile-project rollout status deployment/agile-frontend --timeout=180s
 kubectl -n agile-project get pods
 ```
 
@@ -278,6 +292,8 @@ docker build -t agile-project:1.0 .
 minikube image load --overwrite=true agile-project:1.0
 kubectl -n agile-project rollout restart deployment/agile-api
 ```
+
+Même principe pour le frontend, avec `agile-frontend:1.0` et `deployment/agile-frontend`.
 
 ![kubectl get pods](docs/screenshots/kubectl-get-pods.png)
 
@@ -298,6 +314,19 @@ curl http://localhost:18081/actuator/health
 ```
 
 Swagger UI est alors disponible sur `http://localhost:18080/swagger-ui/index.html`.
+
+### Ouvrir l'interface
+
+Le frontend est servi par l'Ingress sur l'hôte `app.agile.local`. Avec le driver Docker, depuis le poste, passer par un port-forward du contrôleur nginx et ajouter `127.0.0.1 app.agile.local` au fichier hosts :
+
+```bash
+kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 18088:80
+# puis ouvrir http://app.agile.local:18088
+```
+
+L'Ingress sert l'interface en HTTP simple, sur un hôte autre que `localhost`. Le navigateur y refuse un cookie `Secure` : c'est pourquoi le ConfigMap met `COOKIE_SECURE` à `false`. Ce comportement a été vérifié : avec `COOKIE_SECURE=true`, la connexion revient sur `/login`. Avec un Ingress en HTTPS, remettre `true`.
+
+Vérifié sur minikube : le pod est prêt, et les 11 parcours Playwright passent via l'Ingress (`E2E_BASE_URL=http://app.agile.local:18088`). Chrome y résolvait `app.agile.local` vers 127.0.0.1 avec l'option `--host-resolver-rules`, sans modifier le fichier hosts.
 
 ## Monitoring
 
@@ -363,7 +392,7 @@ Le dossier [`frontend/`](frontend/) contient une interface Next.js 16 (TypeScrip
 
 ```bash
 cd frontend
-cp .env.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:18080
+cp .env.example .env.local   # API_URL=http://localhost:18080
 npm install
 npm run dev                  # http://localhost:3000
 ```
@@ -390,13 +419,21 @@ Dernière exécution (`./mvnw verify`) : 73 tests, 0 échec ; couverture JaCoCo 
 
 ## Intégration continue
 
-Le workflow `.github/workflows/ci.yml` contient trois jobs :
+Le workflow `.github/workflows/ci.yml` contient cinq jobs :
 
 | Job | Déclenchement | Rôle |
 |-----|---------------|------|
 | `tests` | push sur `master`, tag `v*`, pull request, lancement manuel | `mvn -B verify` avec cache Maven ; publie le rapport JaCoCo en artefact (`rapport-jacoco`) et le taux de couverture des lignes dans le résumé du run |
+| `frontend` | comme `tests` | dans `frontend/`, avec cache npm : `npm ci`, `npm run lint`, `npm run typecheck` (`next typegen` puis `tsc --noEmit`), `npm test` (Vitest), `npm run build` |
+| `image-frontend` | après `frontend` | construit l'image du frontend ; hors pull request, la pousse sur `ghcr.io/mariemektiri/agile-frontend:<sha du commit>` |
 | `image` | après `tests` | construit l'image Docker ; hors pull request, la pousse sur `ghcr.io/mariemektiri/agile-project:<sha du commit>` |
-| `deploy` | lancement manuel (`workflow_dispatch`) ou tag `v*` | crée un cluster kind éphémère dans le runner, y déploie `k8s/` avec l'image du commit, attend que MySQL et l'API soient prêts puis appelle `/actuator/health` |
+| `deploy` | lancement manuel (`workflow_dispatch`) ou tag `v*` | crée un cluster kind éphémère dans le runner, y déploie `k8s/` avec les images du commit, attend que MySQL, l'API et le frontend soient prêts, puis appelle `/actuator/health` et `/login` |
+
+Les jobs `frontend` et `image-frontend` n'ont pas encore tourné sur GitHub. Ce qui a été vérifié en local :
+
+- le workflow passe `actionlint`, shellcheck compris ;
+- les étapes du job `frontend` passent dans un conteneur `node:22` vierge, sans `node_modules` ni `.env.local` ;
+- l'image du frontend se construit.
 
 Le job `deploy` vérifie que le déploiement Kubernetes fonctionne ; il ne déploie pas sur un cluster permanent. Les mots de passe du Secret y sont générés aléatoirement à chaque exécution.
 

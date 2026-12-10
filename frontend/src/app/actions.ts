@@ -30,7 +30,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     }
     token = data;
   } catch {
-    return { error: "API injoignable. Vérifiez NEXT_PUBLIC_API_URL.", username };
+    return { error: "API injoignable. Vérifiez API_URL.", username };
   }
 
   const session = decodeSession(token);

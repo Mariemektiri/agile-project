@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeSession, isExpired, readValidSession } from "../session";
+import { decodeSession, isCookieSecure, isExpired, readValidSession } from "../session";
 import { fakeJwt, nowSeconds } from "./jwt";
 
 describe("decodeSession", () => {
@@ -39,5 +39,17 @@ describe("expiration", () => {
   it("readValidSession ignore une session expirée", () => {
     expect(readValidSession(fakeJwt({ sub: "bob", role: "DEV", exp: nowSeconds() - 1 }))).toBeNull();
     expect(readValidSession(fakeJwt({ sub: "bob", role: "DEV", exp: nowSeconds() + 60 }))?.username).toBe("bob");
+  });
+});
+
+describe("isCookieSecure", () => {
+  it("Secure en production, pas en développement", () => {
+    expect(isCookieSecure({ NODE_ENV: "production" })).toBe(true);
+    expect(isCookieSecure({ NODE_ENV: "development" })).toBe(false);
+  });
+
+  it("COOKIE_SECURE force la valeur", () => {
+    expect(isCookieSecure({ NODE_ENV: "production", COOKIE_SECURE: "false" })).toBe(false);
+    expect(isCookieSecure({ NODE_ENV: "development", COOKIE_SECURE: "true" })).toBe(true);
   });
 });

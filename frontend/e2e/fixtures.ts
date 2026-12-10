@@ -1,6 +1,6 @@
 import { test as base, expect, type Page } from "@playwright/test";
 
-export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:18080";
+export const API = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:18080";
 export const PASSWORD = "E2e#Passw0rd";
 
 type Role = "PO" | "SCRUM_MASTER" | "DEV";
