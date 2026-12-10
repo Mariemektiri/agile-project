@@ -24,7 +24,7 @@ Prérequis :
 
 ```bash
 cd frontend
-cp .env.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:18080
+cp .env.example .env.local   # API_URL=http://localhost:18080
 npm install
 npm run dev                  # http://localhost:3000
 ```
@@ -47,7 +47,9 @@ En production : `npm run build` puis `npm start`.
 
 | Variable | Exemple | Rôle |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | `http://localhost:18080` | URL de l'API Spring Boot, sans slash final |
+| `API_URL` | `http://localhost:18080` | URL de l'API Spring Boot, sans slash final. Lue par le serveur Next à chaque requête, jamais envoyée au navigateur : une même image Docker sert donc partout. |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:18080` | Ancien nom, lu seulement si `API_URL` est absente. Next fige sa valeur au moment du build : à éviter dans une image. |
+| `COOKIE_SECURE` | `false` | Force l'attribut `Secure` du cookie de session (`true` ou `false`). Par défaut, il est actif en production. À mettre à `false` si l'interface est servie en HTTP simple sur un autre hôte que `localhost`, sinon le navigateur refuse le cookie et la connexion échoue. |
 
 ## Authentification
 
@@ -55,10 +57,10 @@ En production : `npm run build` puis `npm start`.
 Navigateur ──(cookie httpOnly agile_session)──▶ Next.js ──(Authorization: Bearer <jwt>)──▶ API
 ```
 
-1. **Connexion** (`/login`) : une Server Action appelle `POST /api/auth/login`. Le JWT renvoyé est stocké dans le cookie `agile_session`. Ce cookie est `httpOnly` : le JavaScript du navigateur ne peut pas le lire. Il est aussi `SameSite=Lax` et `Secure` en production. Il expire en même temps que le jeton, c'est-à-dire après 1 h.
+1. **Connexion** (`/login`) : une Server Action appelle `POST /api/auth/login`. Le JWT renvoyé est stocké dans le cookie `agile_session`. Ce cookie est `httpOnly` : le JavaScript du navigateur ne peut pas le lire. Il est aussi `SameSite=Lax` et `Secure` en production (voir `COOKIE_SECURE`). Il expire en même temps que le jeton, c'est-à-dire après 1 h.
 2. **Client API typé** (`src/lib/api.ts`) : ce client utilise `openapi-fetch` avec les types générés par `openapi-typescript`.
    - Dans le navigateur, `api` envoie ses requêtes à `/backend/...`.
-   - La route `src/app/backend/[...path]/route.ts` lit le cookie, ajoute l'en-tête `Authorization: Bearer <jwt>` et transmet la requête à `NEXT_PUBLIC_API_URL`. Seuls les chemins `/api/...` sont relayés.
+   - La route `src/app/backend/[...path]/route.ts` lit le cookie, ajoute l'en-tête `Authorization: Bearer <jwt>` et transmet la requête à `API_URL`. Seuls les chemins `/api/...` sont relayés.
    - Côté serveur, `createServerApi(token)` appelle directement l'API.
 3. **Session expirée** : sans cookie ou avec un jeton expiré, le relais répond `401` sans appeler l'API. À la réception d'un `401`, le client redirige vers `/login?expired=1`. Cette page efface le cookie et affiche « Votre session a expiré ».
 4. **Protection des pages** (`src/proxy.ts`, l'ancien « middleware » renommé en Next.js 16) :
@@ -185,18 +187,18 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 
 ### Tests unitaires et de composants (Vitest)
 
-`npm test` lance 108 tests répartis en deux projets Vitest :
+`npm test` lance 111 tests répartis en deux projets Vitest :
 
-- `unit` (environnement Node, fichiers `*.test.ts`) : logique pure, 84 tests ;
+- `unit` (environnement Node, fichiers `*.test.ts`) : logique pure, 87 tests ;
 - `components` (jsdom et React Testing Library, fichiers `*.test.tsx`) : 24 tests de composants.
 
 Tests unitaires :
 
-- `src/lib/__tests__/session.test.ts` : décodage du JWT et expiration ;
+- `src/lib/__tests__/session.test.ts` : décodage du JWT, expiration, attribut `Secure` du cookie ;
 - `src/lib/__tests__/api.test.ts` :
   - ajout de l'en-tête `Authorization` ;
   - appel de `onUnauthorized` sur une réponse `401`, mais pas sur une réponse `403` ;
-  - lecture de `NEXT_PUBLIC_API_URL` ;
+  - lecture de `API_URL`, avec repli sur `NEXT_PUBLIC_API_URL` ;
 - `src/lib/__tests__/backend-proxy.test.ts` : réponse `401` sans session ou avec une session expirée, transmission de la requête avec le Bearer, refus des chemins hors `/api` ;
 - `src/proxy.test.ts` : redirections de protection des pages ;
 - `src/lib/__tests__/permissions.test.ts` : droits par rôle ;
@@ -220,7 +222,7 @@ Tests de composants (l'API est simulée avec `vi.mock`) :
 
 ### Parcours de bout en bout (Playwright)
 
-Les parcours tournent sur la **vraie API**, sans simulation : elle doit répondre sur `NEXT_PUBLIC_API_URL` (par défaut `http://localhost:18080`). Chaque test crée ses propres utilisateurs PO, SM et DEV, un projet, un sprint qui commence le jour même, une story et une tâche, via l'API (`e2e/fixtures.ts`). Playwright construit le frontend puis le sert sur le port 3100, qui doit être libre.
+Les parcours tournent sur la **vraie API**, sans simulation : elle doit répondre sur `API_URL` (par défaut `http://localhost:18080`). Chaque test crée ses propres utilisateurs PO, SM et DEV, un projet, un sprint qui commence le jour même, une story et une tâche, via l'API (`e2e/fixtures.ts`). Playwright construit le frontend puis le sert sur le port 3100, qui doit être libre.
 
 ```bash
 npm run test:e2e                                  # utilise le Chrome installé

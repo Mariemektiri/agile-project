@@ -6,11 +6,16 @@ export type { paths, components } from "./api-schema";
 /** Préfixe de la route Next qui relaie les appels vers l'API en ajoutant le JWT. */
 export const BACKEND_PROXY_PATH = "/backend";
 
-/** URL de l'API lue depuis NEXT_PUBLIC_API_URL (sans slash final). */
+/**
+ * URL de l'API (sans slash final), utilisée uniquement côté serveur.
+ * API_URL est lue au démarrage du serveur : une même image Docker sert en
+ * compose comme en Kubernetes. NEXT_PUBLIC_API_URL, l'ancien nom, reste lu
+ * en repli, mais Next fige sa valeur au moment du build.
+ */
 export function getApiUrl(): string {
-  const url = process.env.NEXT_PUBLIC_API_URL;
+  const url = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL;
   if (!url) {
-    throw new Error("NEXT_PUBLIC_API_URL n'est pas défini (voir .env.example).");
+    throw new Error("API_URL n'est pas défini (voir .env.example).");
   }
   return url.replace(/\/+$/, "");
 }
@@ -62,7 +67,7 @@ export function redirectToLogin(): void {
  * Client à utiliser dans les composants client.
  * Le jeton est stocké dans un cookie httpOnly, illisible en JavaScript :
  * les requêtes passent par /backend, qui ajoute "Authorization: Bearer <jwt>"
- * avant de les transmettre à NEXT_PUBLIC_API_URL.
+ * avant de les transmettre à API_URL.
  * En cas de 401 (session absente ou expirée), redirection vers /login.
  */
 export const api = createApiClient({

@@ -363,7 +363,7 @@ Le dossier [`frontend/`](frontend/) contient une interface Next.js 16 (TypeScrip
 
 ```bash
 cd frontend
-cp .env.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:18080
+cp .env.example .env.local   # API_URL=http://localhost:18080
 npm install
 npm run dev                  # http://localhost:3000
 ```

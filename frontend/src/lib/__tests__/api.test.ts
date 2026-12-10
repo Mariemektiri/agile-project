@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApiClient, getApiUrl } from "../api";
 
 function recordingFetch(status: number, body: unknown = []) {
@@ -45,15 +45,23 @@ describe("createApiClient", () => {
 });
 
 describe("getApiUrl", () => {
-  it("lit NEXT_PUBLIC_API_URL et retire le slash final", () => {
-    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:18080/");
-    expect(getApiUrl()).toBe("http://localhost:18080");
-    vi.unstubAllEnvs();
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("lit API_URL et retire le slash final", () => {
+    vi.stubEnv("API_URL", "http://agile-api/");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:18080");
+    expect(getApiUrl()).toBe("http://agile-api");
   });
 
-  it("échoue clairement si la variable manque", () => {
+  it("se replie sur NEXT_PUBLIC_API_URL si API_URL est absente", () => {
+    vi.stubEnv("API_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:18080/");
+    expect(getApiUrl()).toBe("http://localhost:18080");
+  });
+
+  it("échoue clairement si aucune variable n'est définie", () => {
+    vi.stubEnv("API_URL", "");
     vi.stubEnv("NEXT_PUBLIC_API_URL", "");
-    expect(() => getApiUrl()).toThrow(/NEXT_PUBLIC_API_URL/);
-    vi.unstubAllEnvs();
+    expect(() => getApiUrl()).toThrow(/API_URL/);
   });
 });

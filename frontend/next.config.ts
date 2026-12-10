@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Dossier .next/standalone autonome (server.js + dépendances tracées) pour l'image Docker
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

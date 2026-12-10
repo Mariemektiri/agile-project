@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * Parcours de bout en bout sur la vraie API (aucun mock) : l'API doit tourner sur
- * NEXT_PUBLIC_API_URL (par défaut http://localhost:18080). Chaque test crée ses propres
+ * API_URL (par défaut http://localhost:18080). Chaque test crée ses propres
  * utilisateurs et données via l'API (voir e2e/fixtures.ts).
  * Le frontend est construit puis servi en production sur le port 3100.
  */
