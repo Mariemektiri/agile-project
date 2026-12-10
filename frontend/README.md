@@ -39,6 +39,7 @@ En production : `npm run build` puis `npm start`.
 | `npm run build` | Build de production (avec vérification TypeScript) |
 | `npm start` | Démarre le build de production |
 | `npm run lint` | ESLint |
+| `npm run typecheck` | Génère les types des routes (`next typegen`) puis vérifie le typage (`tsc --noEmit`) |
 | `npm test` | Tests unitaires et tests de composants (Vitest) |
 | `npm run test:e2e` | Parcours de bout en bout (Playwright) sur la vraie API |
 | `npm run generate:api` | Régénère `src/lib/api-schema.d.ts` depuis `http://localhost:18080/v3/api-docs` (API démarrée) |

@@ -419,13 +419,21 @@ Dernière exécution (`./mvnw verify`) : 73 tests, 0 échec ; couverture JaCoCo 
 
 ## Intégration continue
 
-Le workflow `.github/workflows/ci.yml` contient trois jobs :
+Le workflow `.github/workflows/ci.yml` contient cinq jobs :
 
 | Job | Déclenchement | Rôle |
 |-----|---------------|------|
 | `tests` | push sur `master`, tag `v*`, pull request, lancement manuel | `mvn -B verify` avec cache Maven ; publie le rapport JaCoCo en artefact (`rapport-jacoco`) et le taux de couverture des lignes dans le résumé du run |
+| `frontend` | comme `tests` | dans `frontend/`, avec cache npm : `npm ci`, `npm run lint`, `npm run typecheck` (`next typegen` puis `tsc --noEmit`), `npm test` (Vitest), `npm run build` |
+| `image-frontend` | après `frontend` | construit l'image du frontend ; hors pull request, la pousse sur `ghcr.io/mariemektiri/agile-frontend:<sha du commit>` |
 | `image` | après `tests` | construit l'image Docker ; hors pull request, la pousse sur `ghcr.io/mariemektiri/agile-project:<sha du commit>` |
-| `deploy` | lancement manuel (`workflow_dispatch`) ou tag `v*` | crée un cluster kind éphémère dans le runner, y déploie `k8s/` avec l'image du commit, attend que MySQL et l'API soient prêts puis appelle `/actuator/health` |
+| `deploy` | lancement manuel (`workflow_dispatch`) ou tag `v*` | crée un cluster kind éphémère dans le runner, y déploie `k8s/` avec les images du commit, attend que MySQL, l'API et le frontend soient prêts, puis appelle `/actuator/health` et `/login` |
+
+Les jobs `frontend` et `image-frontend` n'ont pas encore tourné sur GitHub. Ce qui a été vérifié en local :
+
+- le workflow passe `actionlint`, shellcheck compris ;
+- les étapes du job `frontend` passent dans un conteneur `node:22` vierge, sans `node_modules` ni `.env.local` ;
+- l'image du frontend se construit.
 
 Le job `deploy` vérifie que le déploiement Kubernetes fonctionne ; il ne déploie pas sur un cluster permanent. Les mots de passe du Secret y sont générés aléatoirement à chaque exécution.
 
