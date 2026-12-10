@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agile-frontend
+  namespace: agile-project
+  labels:
+    app: agile-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agile-frontend
+  template:
+    metadata:
+      labels:
+        app: agile-frontend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+        - name: agile-frontend
+          image: agile-frontend:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            # Le serveur Next appelle l'API par son Service ; le navigateur ne parle qu'au frontend
+            - name: API_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: agile-config
+                  key: API_URL
+            - name: COOKIE_SECURE
+              valueFrom:
+                configMapKeyRef:
+                  name: agile-config
+                  key: COOKIE_SECURE
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /login
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /login
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3

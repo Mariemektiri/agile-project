@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: agile-frontend
+  namespace: agile-project
+  labels:
+    app: agile-frontend
+spec:
+  type: ClusterIP
+  selector:
+    app: agile-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
