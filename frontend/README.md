@@ -183,6 +183,25 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 | Modifier la MoSCoW ou la priorité d'une story | ✅ | ❌ | ❌ |
 | Modifier le statut d'une story | ❌ | ✅ | ❌ |
 
+## Image Docker
+
+Le `Dockerfile` construit l'image en trois étapes :
+
+1. `deps` : `npm ci` ;
+2. `build` : `npm run build`, en sortie `standalone` (`output: "standalone"` dans `next.config.ts`) ;
+3. `runner` : `node:22-alpine` avec seulement `.next/standalone` et `.next/static`. Le serveur est lancé par `node server.js`, sous l'utilisateur `node` (uid 1000), sur le port 3000.
+
+L'URL de l'API n'est pas figée dans l'image : `API_URL` est lue au démarrage.
+
+```bash
+docker build -t agile-frontend:1.0 .
+docker run --rm -p 3000:3000 -e API_URL=http://host.docker.internal:18080 agile-frontend:1.0
+```
+
+L'image fait 305 Mo. Les 11 parcours Playwright passent contre ce conteneur (`E2E_BASE_URL=http://localhost:3200`, API minikube par port-forward).
+
+Pour lancer l'interface avec l'API et MySQL, voir `docker compose` et Kubernetes dans le README racine.
+
 ## Tests
 
 ### Tests unitaires et de composants (Vitest)
@@ -227,6 +246,7 @@ Les parcours tournent sur la **vraie API**, sans simulation : elle doit répondr
 ```bash
 npm run test:e2e                                  # utilise le Chrome installé
 npx playwright install chromium && E2E_CHANNEL=chromium npm run test:e2e   # sans Chrome
+E2E_BASE_URL=http://localhost:3000 npm run test:e2e   # frontend déjà démarré (Docker, compose, Ingress) : rien n'est construit
 ```
 
 | Fichier | Parcours |
