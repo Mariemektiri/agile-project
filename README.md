@@ -104,11 +104,19 @@ Deux patrons de conception sont utilisés :
 docker compose up --build
 ```
 
-L'API écoute sur `http://localhost:8080` et Actuator sur `http://localhost:8081`. Le mot de passe MySQL se définit avec `DB_PASSWORD` (valeur par défaut : `changeme`) :
+Trois services démarrent :
+
+- `db` : MySQL 8.0 ;
+- `app` : l'API ;
+- `frontend` : l'interface Next.js, construite depuis `frontend/Dockerfile`.
+
+L'interface est sur `http://localhost:3000`. Elle appelle l'API par le réseau compose (`API_URL=http://app:8080`). L'API écoute sur `http://localhost:8080` et Actuator sur `http://localhost:8081`. Le mot de passe MySQL se définit avec `DB_PASSWORD` (valeur par défaut : `changeme`) :
 
 ```bash
 DB_PASSWORD=monMotDePasse docker compose up --build
 ```
+
+Vérifié avec une base vierge : MySQL est sain, `/actuator/health` répond `200`, le frontend est sain (sa sonde lit `/login`), et les 11 parcours Playwright passent contre cette pile. Sur le poste de test, les ports 3306 et 8080 étaient déjà pris : la vérification a donc remappé les ports côté hôte avec un fichier d'override.
 
 ### En local
 
