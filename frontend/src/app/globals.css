@@ -12,11 +12,16 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* L'interface n'a qu'un thème clair : les cartes et champs sont blancs. Le fond sombre du
+   système rendait leur texte clair illisible (contraste 1,17:1 mesuré par axe). */
+:root {
+  color-scheme: light;
+}
+
+/* Indicateur de focus clavier uniforme : 2 px, contraste >= 3:1 sur fond blanc et sur la barre sombre */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #257de0;
+  outline-offset: 2px;
 }
 
 body {

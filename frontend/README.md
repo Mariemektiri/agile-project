@@ -39,7 +39,8 @@ En production : `npm run build` puis `npm start`.
 | `npm run build` | Build de production (avec vérification TypeScript) |
 | `npm start` | Démarre le build de production |
 | `npm run lint` | ESLint |
-| `npm test` | Tests unitaires (Vitest) |
+| `npm test` | Tests unitaires et tests de composants (Vitest) |
+| `npm run test:e2e` | Parcours de bout en bout (Playwright) sur la vraie API |
 | `npm run generate:api` | Régénère `src/lib/api-schema.d.ts` depuis `http://localhost:18080/v3/api-docs` (API démarrée) |
 
 ## Variables d'environnement
@@ -182,7 +183,14 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 
 ## Tests
 
-`npm test` lance 84 tests Vitest :
+### Tests unitaires et de composants (Vitest)
+
+`npm test` lance 108 tests répartis en deux projets Vitest :
+
+- `unit` (environnement Node, fichiers `*.test.ts`) : logique pure, 84 tests ;
+- `components` (jsdom et React Testing Library, fichiers `*.test.tsx`) : 24 tests de composants.
+
+Tests unitaires :
 
 - `src/lib/__tests__/session.test.ts` : décodage du JWT et expiration ;
 - `src/lib/__tests__/api.test.ts` :
@@ -201,6 +209,44 @@ Les règles sont recopiées de `SecurityConfig` et des `@PreAuthorize` de l'API,
 
 Le fichier `backend-proxy.test.ts` couvre aussi les réponses `502` et `504` du relais.
 
+Tests de composants (l'API est simulée avec `vi.mock`) :
+
+- `src/components/__tests__/states-and-form.test.tsx` : rôles ARIA des états (chargement, erreur, vide), bouton « Réessayer » au clavier, libellés et erreurs des champs ;
+- `src/components/__tests__/nav-links.test.tsx` : liens selon le rôle, `aria-current` sur la page courante ;
+- `src/app/login/login-form.test.tsx` : champs étiquetés, saisie au clavier, erreur renvoyée, nom conservé ;
+- `src/app/(app)/sprint/sprint-form.test.tsx` : date de fin antérieure refusée sans appel à l'API, création du sprint puis du sprint backlog, erreur de l'API ;
+- `src/app/(app)/sprint/sprint-board.test.tsx` : colonnes, déplacement par bouton avec appel `PUT /api/tasks/{id}/status`, retour arrière si l'API refuse, lecture seule ;
+- `src/app/(app)/dashboard/burndown-chart.test.tsx` : description du graphique, légende, tableau des données.
+
+### Parcours de bout en bout (Playwright)
+
+Les parcours tournent sur la **vraie API**, sans simulation : elle doit répondre sur `NEXT_PUBLIC_API_URL` (par défaut `http://localhost:18080`). Chaque test crée ses propres utilisateurs PO, SM et DEV, un projet, un sprint qui commence le jour même, une story et une tâche, via l'API (`e2e/fixtures.ts`). Playwright construit le frontend puis le sert sur le port 3100, qui doit être libre.
+
+```bash
+npm run test:e2e                                  # utilise le Chrome installé
+npx playwright install chromium && E2E_CHANNEL=chromium npm run test:e2e   # sans Chrome
+```
+
+| Fichier | Parcours |
+|---|---|
+| `e2e/connexion.spec.ts` | page protégée renvoyée vers la connexion, mauvais mot de passe, connexion au clavier avec redirection selon le rôle, déconnexion, arrivée du DEV sur le sprint |
+| `e2e/creation-story.spec.ts` | le PO crée une story depuis la page du projet ; validation du titre ; story vérifiée dans l'API |
+| `e2e/deplacement-carte.spec.ts` | glisser-déposer d'une carte à la souris, puis déplacement au clavier ; statut vérifié dans l'API et après rechargement |
+| `e2e/accessibilite.spec.ts` | analyse axe-core (WCAG 2.1 A et AA) de toutes les pages pour chaque rôle, en thème clair et sombre ; absence de défilement horizontal à 375 px ; lien d'évitement, focus visible, `aria-current` |
+
+Dernière exécution : 11 parcours, 11 réussis.
+
+## Accessibilité et responsive
+
+Vérifié par `e2e/accessibilite.spec.ts`, les tests de composants et les règles ESLint `jsx-a11y` (règles recommandées, en erreur) :
+
+- **Libellés** : chaque champ a un libellé associé ; les boutons-icônes (poignées de déplacement) ont un `aria-label` ; les graphiques ont une description et un tableau « Voir les données ».
+- **Contraste** : aucune violation axe en thème clair ni en thème sombre du système. L'interface est volontairement en thème clair seul (`color-scheme: light`) : avant ce choix, le thème sombre du système rendait le texte des cartes blanches illisible (contraste 1,17:1). Les textes gris trop pâles ont été foncés.
+- **Clavier** : lien « Aller au contenu » en premier arrêt de tabulation ; contour de focus de 2 px sur tous les éléments interactifs ; une carte du tableau de sprint se déplace sans souris avec ses boutons « → statut » (vérifié de bout en bout ; le glisser-déposer au clavier, Espace puis flèches, est disponible mais n'est pas testé automatiquement) ; le lien de la page courante porte `aria-current="page"`.
+- **Responsive** : sous 768 px, la barre latérale devient un bandeau en haut de page ; les colonnes du sprint, les filtres du backlog et les tuiles du tableau de bord s'empilent ; aucune page ne défile horizontalement à 375 px.
+
+Cette vérification est automatique et partielle : elle ne remplace pas un test avec un lecteur d'écran réel.
+
 ## Limites
 
 - L'API ne propose aucune modification du nom d'un projet, d'un epic, ni du titre, de la description ou des critères d'une user story. Seules la priorité, la MoSCoW et le statut d'une story sont modifiables.
@@ -210,4 +256,5 @@ Le fichier `backend-proxy.test.ts` couvre aussi les réponses `502` et `504` du 
 - Le relais vérifie lui-même l'expiration du jeton. Un jeton altéré mais pas encore expiré est refusé par l'API : `401` avec la branche `fix/jwt-401`, `500` sans elle.
 - L'API ne permet ni de supprimer un sprint ni de retirer une user story d'un sprint.
 - Vélocité en nombre de stories seulement : le champ `storyPoints` n'est ni saisi ni utilisé par l'interface.
+- Le DEV voit les tâches de tous les développeurs, car `GET /api/tasks` les renvoie toutes ; le tableau prend le sprint en cours parmi elles.
 - L'interface ne crée pas de tâches. Le DEV, seul autorisé à en créer, n'a pas accès en lecture aux user stories ni aux sprint backlogs, et ne peut donc pas choisir à quoi rattacher une tâche.

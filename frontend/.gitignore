@@ -43,3 +43,8 @@ next-env.d.ts
 
 # fichier d'instructions régénéré par `next dev`
 AGENTS.md
+
+# Playwright
+/playwright-report/
+/test-results/
+/blob-report/

@@ -66,7 +66,7 @@ function StoryRow({ story, epicTitle, projectId, draggable, canPrioritize, edita
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       data-story-id={story.id}
-      className={`flex items-center gap-3 rounded border bg-white px-3 py-2 ${
+      className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded border bg-white px-3 py-2 ${
         isDragging ? "relative z-10 border-slate-500 shadow-lg" : "border-slate-200"
       }`}
     >
@@ -76,7 +76,7 @@ function StoryRow({ story, epicTitle, projectId, draggable, canPrioritize, edita
           {...attributes}
           {...listeners}
           aria-label={`Déplacer « ${story.title} »`}
-          className="cursor-grab touch-none rounded px-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing"
+          className="cursor-grab touch-none rounded px-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing"
         >
           ⠿
         </button>
@@ -84,16 +84,17 @@ function StoryRow({ story, epicTitle, projectId, draggable, canPrioritize, edita
       <span className="w-8 shrink-0 text-right text-sm tabular-nums text-slate-500" title="Priorité numérique">
         {story.priority && story.priority > 0 ? story.priority : "—"}
       </span>
-      <div className="min-w-0 flex-1">
+      {/* Au moins 10 rem pour le titre : sur mobile, MoSCoW et « Modifier » passent à la ligne */}
+      <div className="min-w-40 flex-1">
         <p className="truncate font-medium" data-testid="story-title">{story.title || `Story #${story.id}`}</p>
         <p className="flex flex-wrap gap-2 text-xs text-slate-500">
-          <span className="rounded bg-slate-100 px-2 py-0.5">
+          <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-700">
             {story.status ? STATUS_LABELS[story.status] : "Sans statut"}
           </span>
           <span>{epicTitle ? `Epic : ${epicTitle}` : "Sans epic"}</span>
         </p>
       </div>
-      <label className="flex items-center gap-2 text-xs text-slate-500">
+      <label className="flex shrink-0 items-center gap-2 text-xs text-slate-500">
         MoSCoW
         <select
           value={story.moscowPriority ?? ""}
