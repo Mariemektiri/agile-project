@@ -21,6 +21,7 @@ public class SprintBacklogServiceImpl implements SprintBacklogService {
 
     @Override
     public SprintBacklog save(SprintBacklog sb) {
+        sb.setId(null); // creation : un id fourni par le client ecraserait un element existant
         return repository.save(sb);
     }
 

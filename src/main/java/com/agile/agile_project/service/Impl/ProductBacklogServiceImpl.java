@@ -21,6 +21,7 @@ public class ProductBacklogServiceImpl implements ProductBacklogService {
 
     @Override
     public ProductBacklog save(ProductBacklog pb) {
+        pb.setId(null); // creation : un id fourni par le client ecraserait un element existant
         return repository.save(pb);
     }
 
