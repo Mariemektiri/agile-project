@@ -4,6 +4,8 @@ import { z } from "zod";
 // au-delà, MySQL refuse l'insertion et l'API répond 500.
 const MAX = 255;
 const tooLong = `${MAX} caractères maximum`;
+// Textes plus longs d'une user story (migration V7)
+const longText = (max: number) => z.string().trim().max(max, `${max} caractères maximum`);
 
 const requiredText = (label: string) =>
   z.string().trim().min(1, `${label} est obligatoire`).max(MAX, tooLong);
@@ -36,10 +38,15 @@ export const epicSchema = z.object({
 
 export const storySchema = z.object({
   title: requiredText("Le titre"),
-  description: optionalText,
-  acceptanceCriteria: optionalText,
+  description: longText(1000),
+  acceptanceCriteria: longText(2000),
   // "" = aucun epic, sinon l'id de l'epic
   epicId: z.string().regex(/^\d*$/, "Epic invalide"),
+});
+
+export const suggestionRequestSchema = z.object({
+  // Même limite que story-generation.max-description-length dans l'API
+  description: longText(4000).min(1, "La description est obligatoire"),
 });
 
 export const prioritySchema = z.object({
@@ -60,6 +67,7 @@ export const statusSchema = z.object({
 export type ProjectInput = z.infer<typeof projectSchema>;
 export type EpicInput = z.infer<typeof epicSchema>;
 export type StoryInput = z.infer<typeof storySchema>;
+export type SuggestionRequestInput = z.infer<typeof suggestionRequestSchema>;
 export type PriorityInput = z.infer<typeof prioritySchema>;
 export type MoscowInput = z.infer<typeof moscowSchema>;
 export type StatusInput = z.infer<typeof statusSchema>;

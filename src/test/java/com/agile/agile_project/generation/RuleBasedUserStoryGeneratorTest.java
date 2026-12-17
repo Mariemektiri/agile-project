@@ -20,7 +20,7 @@ class RuleBasedUserStoryGeneratorTest {
         assertThat(stories).extracting(GeneratedUserStory::title)
                 .containsExactly("Exporter le backlog en CSV", "Recevoir une alerte quand un sprint se termine");
         assertThat(stories.get(0).description()).isEqualTo("En tant qu'utilisateur, je veux exporter le backlog en CSV");
-        assertThat(stories.get(0).acceptanceCriteria()).isEqualTo("A definir par le Product Owner");
+        assertThat(stories.get(0).acceptanceCriteria()).isEqualTo("À définir par le Product Owner");
     }
 
     @Test

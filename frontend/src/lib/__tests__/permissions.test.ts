@@ -11,7 +11,7 @@ describe("permissions (règles de l'API)", () => {
   });
 
   it("seul le PO crée projets, epics et user stories", () => {
-    for (const action of ["createProject", "createEpic", "createStory"] as const) {
+    for (const action of ["createProject", "createEpic", "createStory", "generateStories"] as const) {
       expect(can("PO", action)).toBe(true);
       expect(can("SCRUM_MASTER", action)).toBe(false);
       expect(can("DEV", action)).toBe(false);

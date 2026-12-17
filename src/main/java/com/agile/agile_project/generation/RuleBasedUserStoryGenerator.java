@@ -39,6 +39,6 @@ public class RuleBasedUserStoryGenerator implements UserStoryGenerator {
         return new GeneratedUserStory(
                 titre,
                 "En tant qu'utilisateur, je veux " + besoin,
-                "A definir par le Product Owner");
+                "À définir par le Product Owner");
     }
 }

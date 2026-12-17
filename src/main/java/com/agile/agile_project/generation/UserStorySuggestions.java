@@ -21,7 +21,7 @@ public record UserStorySuggestions(
 
     public enum Source { LLM, FALLBACK }
 
-    static final String NOTICE = "Suggestions generees automatiquement, non enregistrees. "
-            + "Elles peuvent etre incompletes ou inexactes : le Product Owner doit les relire "
-            + "et les valider avant de les creer.";
+    static final String NOTICE = "Suggestions générées automatiquement, non enregistrées. "
+            + "Elles peuvent être incomplètes ou inexactes : le Product Owner doit les relire "
+            + "et les valider avant de les créer.";
 }

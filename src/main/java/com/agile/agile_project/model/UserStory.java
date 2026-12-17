@@ -17,9 +17,11 @@ public class UserStory {
     private Long id;
 
     private String title;
+    @Column(length = 1000)
     private String description;
 
     private int priority;
+    @Column(length = 2000)
     private String acceptanceCriteria;
 
     @Schema(description = "Estimation en story points (optionnelle). Vide : la story compte pour 1 dans le burndown.",
