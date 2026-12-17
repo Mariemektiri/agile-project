@@ -457,10 +457,10 @@ Docker must be running: the integration tests start a disposable MySQL 8.0 datab
 | Unit | `JwtUtilTest`, `UserStoryServiceTest`, `MoscowStrategiesTest`, `StatusHistoryObserverTest`, `BurndownCalculatorTest` | startup refused without a valid JWT key, service rules with mocks, MoSCoW strategies, history recording, burndown computation with fixed dates (result checked by hand) |
 | Service integration | `UserStoryServiceIntegrationTest`, `TaskServiceIntegrationTest`, `UserServiceIntegrationTest` | services on MySQL: persistence, business rules, password hashing, "not found" errors |
 | Migration and deployment | `UsernameUniqueMigrationTest`, `DeploymentSecretsTest` | V4 on a database containing duplicates; keys read from the Kubernetes Secret, `JWT_SECRET` required by Docker Compose, no real value in the templates |
-| Controller integration | `AuthControllerIntegrationTest`, `JwtFilterIntegrationTest`, `NotFoundIntegrationTest`, `CreationIntegrationTest`, `UserControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest`, `BurndownIntegrationTest`, `OpenApiDocIntegrationTest` | HTTP requests with a real JWT: registration and login, role permissions, HTTP codes (400, 401, 403, 404, 409), no password in responses, creation never overwriting an existing item, story point validation, status history and burndown with a fixed clock, `/v3/api-docs` contract used by the frontend |
+| Controller integration | `AuthControllerIntegrationTest`, `JwtFilterIntegrationTest`, `NotFoundIntegrationTest`, `CreationIntegrationTest`, `UserControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest`, `BurndownIntegrationTest`, `OpenApiDocIntegrationTest`, `ProductionProfileIntegrationTest` | HTTP requests with a real JWT: registration and login, role permissions, HTTP codes (400, 401, 403, 404, 409), no password in responses, creation never overwriting an existing item, story point validation, status history and burndown with a fixed clock, `/v3/api-docs` contract used by the frontend |
 | Story generation | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `UserStoryGenerationControllerIntegrationTest` | validation, fallback mode, request sent and response parsing (fake local HTTP server), refusal, truncated response, API error, permissions and HTTP codes, nothing saved |
 
-Last run (`./mvnw verify`): 107 tests, 0 failures; JaCoCo coverage of 77.0% of lines (733/952) and 81.9% of branches (113/138).
+Last run (`./mvnw verify`): 112 tests, 0 failures; JaCoCo coverage of 77.0% of lines (733/952) and 81.9% of branches (113/138).
 
 ### Web interface tests
 
@@ -470,7 +470,7 @@ npm run lint && npm run typecheck && npm test   # ESLint, type checking, Vitest
 npm run test:e2e                                # Playwright, with the API running at API_URL
 ```
 
-- **Vitest**: 111 tests, including 87 logic tests (session, relay to the API, backlog, sprint, dashboard, validation) and 24 component tests with React Testing Library.
+- **Vitest**: 116 tests, including 90 logic tests (session, relay to the API, backlog, sprint, dashboard, validation) and 26 component tests with React Testing Library.
 - **Playwright**: 11 end-to-end tests on the real API: user journeys (login, creating a story, moving a card with the mouse and the keyboard) and accessibility checks (axe-core in light and dark themes, 375 px width, keyboard).
 
 Details are in [frontend/README.md](frontend/README.md#tests) (in French).

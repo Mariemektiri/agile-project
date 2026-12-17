@@ -6,8 +6,11 @@ export function buildUpstreamUrl(apiUrl: string, segments: string[], search: str
   return `${apiUrl}/${segments.map(encodeURIComponent).join("/")}${search}`;
 }
 
-/** Délai maximal d'attente de l'API avant de répondre 504. */
-export const UPSTREAM_TIMEOUT_MS = 15_000;
+/**
+ * Délai maximal d'attente de l'API avant de répondre 504. Large : un hébergement
+ * gratuit met l'API en veille, et le premier appel attend son redémarrage.
+ */
+export const UPSTREAM_TIMEOUT_MS = 50_000;
 
 function json(status: number, body: unknown): Response {
   return Response.json(body, { status });
@@ -62,4 +65,26 @@ export async function forwardToApi(
   const upstreamType = upstream.headers.get("content-type");
   if (upstreamType) responseHeaders.set("Content-Type", upstreamType);
   return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+}
+
+/**
+ * Réveille l'API et indique si elle est prête. L'appel passe par le serveur Next, sans
+ * session. Hors production, la santé est servie sur un autre port : l'API répond alors
+ * 404 ici, ce qui prouve quand même qu'elle est démarrée.
+ */
+export async function checkApiReady(
+  apiUrl: string,
+  fetchImpl: (url: string, init: RequestInit) => Promise<Response> = fetch,
+  timeoutMs: number = UPSTREAM_TIMEOUT_MS,
+): Promise<Response> {
+  try {
+    const { status } = await fetchImpl(`${apiUrl}/actuator/health`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (status < 500) return json(200, { ready: true });
+  } catch {
+    // API injoignable ou trop lente : même réponse que pour une erreur 5xx
+  }
+  return json(503, { ready: false });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildUpstreamUrl, forwardToApi } from "../backend-proxy";
+import { buildUpstreamUrl, checkApiReady, forwardToApi } from "../backend-proxy";
 import { fakeJwt, nowSeconds } from "./jwt";
 
 const API = "http://api.test";
@@ -79,5 +79,28 @@ describe("forwardToApi", () => {
     const res = await forwardToApi(new Request("http://front/backend/api/tasks"), ["api", "tasks"], validToken, API, fetchImpl, 20);
     expect(res.status).toBe(504);
     expect(await res.json()).toMatchObject({ error: "API_TIMEOUT" });
+  });
+});
+
+describe("checkApiReady", () => {
+  it.each([200, 404])("API démarrée (HTTP %i) : prête", async (status) => {
+    const urls: string[] = [];
+    const res = await checkApiReady("http://api", async (url) => {
+      urls.push(url);
+      return new Response(null, { status });
+    });
+    expect(res.status).toBe(200);
+    expect(urls).toEqual(["http://api/actuator/health"]);
+  });
+
+  it("API en erreur ou injoignable : 503, sans détail technique", async () => {
+    const failing = await checkApiReady("http://api", async () => new Response("secret", { status: 503 }));
+    const unreachable = await checkApiReady("http://api", async () => {
+      throw new TypeError("fetch failed");
+    });
+    for (const res of [failing, unreachable]) {
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ ready: false });
+    }
   });
 });
