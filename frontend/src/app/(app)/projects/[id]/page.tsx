@@ -108,11 +108,21 @@ function ProjectDetailView({ id }: { id: number }) {
       </section>
 
       <section className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold">User stories sans epic</h2>
-          {can(role, "createStory") && (
-            <ButtonLink href={`/projects/${id}/stories/new`}>Nouvelle user story</ButtonLink>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {can(role, "generateStories") && (
+              <Link
+                href={`/projects/${id}/stories/suggest`}
+                className="rounded border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100"
+              >
+                Suggérer des stories
+              </Link>
+            )}
+            {can(role, "createStory") && (
+              <ButtonLink href={`/projects/${id}/stories/new`}>Nouvelle user story</ButtonLink>
+            )}
+          </div>
         </div>
         <StoryList stories={withoutEpic} projectId={id} editable={editable} />
       </section>

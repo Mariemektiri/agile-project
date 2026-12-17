@@ -8,7 +8,7 @@ function pagesFor(scenario: Scenario): { user: string; paths: string[] }[] {
   return [
     {
       user: scenario.users.PO,
-      paths: ["/projects", "/projects/new", project, `${project}/stories/new`, `${project}/epics/new`, `${project}/backlog`, "/dashboard"],
+      paths: ["/projects", "/projects/new", project, `${project}/stories/new`, `${project}/stories/suggest`, `${project}/epics/new`, `${project}/backlog`, "/dashboard"],
     },
     { user: scenario.users.SCRUM_MASTER, paths: ["/sprint", "/dashboard"] },
     { user: scenario.users.DEV, paths: ["/sprint"] },
@@ -36,6 +36,7 @@ async function visit(page: Page, path: string) {
 
 for (const scheme of ["light", "dark"] as const) {
   test(`aucune violation WCAG A/AA détectée par axe (thème système ${scheme})`, async ({ page, scenario }) => {
+    test.setTimeout(120_000); // toutes les pages de tous les rôles
     await page.emulateMedia({ colorScheme: scheme });
     const found: string[] = [];
 

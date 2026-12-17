@@ -14,6 +14,8 @@ export const PERMISSIONS = {
   createEpic: ["PO"],
   // POST /api/user-stories : hasRole('PO')
   createStory: ["PO"],
+  // POST /api/user-stories/generate : hasRole('PO')
+  generateStories: ["PO"],
   // PUT /api/user-stories/{id}/priority et /moscow : hasRole('PO')
   changeStoryPriority: ["PO"],
   // PUT /api/user-stories/{id}/status : hasRole('SCRUM_MASTER')

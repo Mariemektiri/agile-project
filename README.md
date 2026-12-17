@@ -45,6 +45,7 @@ A Scrum team tracks its work here, from the product backlog to the sprint burndo
 
 - **Login**: the JWT returned by the API is kept in an httpOnly cookie, which the browser's JavaScript cannot read. Pages are protected and each role lands on its own page: projects for the PO and the Scrum Master, the current sprint for developers.
 - **Projects**: list and create projects (product backlogs), epics and user stories.
+- **Story suggestions**: the Product Owner describes a need in plain text and gets draft user stories, from an AI model or from simple rules. Each draft can be edited and is saved only when the Product Owner adds it to the project.
 - **Backlog**: search, filters by status, MoSCoW priority and epic, and sorting. Stories are reordered by drag and drop, with the mouse or the keyboard, and their MoSCoW priority can be changed from the list.
 - **Current sprint**: a three-column board ("À faire", "En cours", "Terminé": to do, in progress, done). Cards move by drag and drop or with keyboard-accessible buttons, and the progress bar shows the share of completed tasks and the time elapsed. The Scrum Master creates sprints and assigns stories to them.
 - **Dashboard**: sprint stories by status, velocity per sprint (number of completed stories) and a burndown computed by the API. Each chart has a "Voir les données" (view data) table.
@@ -290,6 +291,7 @@ The schema is created by the Flyway migrations in `src/main/resources/db/migrati
 | V4 | unique username (`uk_user_username`); existing duplicates are renamed to `<name>-doublon-<id>`, and the oldest account keeps its name |
 | V5 | `demo_state` table: date of the last demo data reset, unused outside [demo mode](docs/deployment.md) |
 | V6 | `generation_usage` table: number of LLM calls per day |
+| V7 | longer `user_story` texts: 1,000 characters for the description, 2,000 for the acceptance criteria |
 
 An existing database created before Flyway is marked as V1 on the first startup (`baseline-on-migrate`), then receives the following migrations. The upgrade to V3 was checked on a copy of the minikube cluster's database.
 
@@ -478,8 +480,8 @@ npm run lint && npm run typecheck && npm test   # ESLint, type checking, Vitest
 npm run test:e2e                                # Playwright, with the API running at API_URL
 ```
 
-- **Vitest**: 121 tests, including 90 logic tests (session, relay to the API, backlog, sprint, dashboard, validation) and 31 component tests with React Testing Library.
-- **Playwright**: 11 end-to-end tests on the real API: user journeys (login, creating a story, moving a card with the mouse and the keyboard) and accessibility checks (axe-core in light and dark themes, 375 px width, keyboard).
+- **Vitest**: 127 tests, including 90 logic tests (session, relay to the API, backlog, sprint, dashboard, validation) and 37 component tests with React Testing Library.
+- **Playwright**: 12 end-to-end tests on the real API: user journeys (login, creating a story, adding a suggestion, moving a card with the mouse and the keyboard) and accessibility checks (axe-core in light and dark themes, 375 px width, keyboard).
 
 Details are in [frontend/README.md](frontend/README.md#tests) (in French).
 

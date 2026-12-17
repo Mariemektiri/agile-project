@@ -82,6 +82,7 @@ Un « projet » correspond à un **product backlog** de l'API : c'est l'entité 
 | `/projects/[id]` | Détail : les epics avec leurs user stories, puis les stories sans epic | `GET /api/product-backlogs/{id}`, `GET /api/epics`, `GET /api/user-stories` |
 | `/projects/[id]/epics/new` | Création d'un epic (titre, description) | `POST /api/epics` |
 | `/projects/[id]/stories/new` | Création d'une user story (titre, description, critères, epic facultatif), au statut « À faire » | `POST /api/user-stories` |
+| `/projects/[id]/stories/suggest` | Suggestions de user stories à partir d'une description libre (PO). Chaque suggestion est modifiable et n'est enregistrée que si le PO l'ajoute au projet | `POST /api/user-stories/generate`, `POST /api/user-stories` |
 | `/projects/[id]/backlog` | Vue Backlog : liste des user stories du projet (voir plus bas) | mêmes lectures que le détail, `PUT /api/user-stories/{id}/priority`, `PUT /api/user-stories/{id}/moscow` |
 | `/projects/[id]/stories/[storyId]/edit` | Modification de la MoSCoW, de la priorité ou du statut | `PUT /api/user-stories/{id}/moscow`, `/priority`, `/status` |
 
@@ -168,7 +169,7 @@ Différences selon le rôle :
 
 Les schémas zod sont dans `src/lib/schemas.ts` :
 
-- les champs texte sont limités à 255 caractères, la taille des colonnes `VARCHAR(255)` de l'API ;
+- les champs texte sont limités à 255 caractères, la taille des colonnes `VARCHAR(255)` de l'API, sauf la description (1000) et les critères d'acceptation (2000) d'une user story ;
 - le nom du projet et les titres sont obligatoires ;
 - la priorité doit être un entier supérieur ou égal à 1 ;
 - la MoSCoW et le statut se limitent aux valeurs des enums de l'API.
@@ -207,10 +208,10 @@ Pour lancer l'interface avec l'API et MySQL, voir `docker compose` et Kubernetes
 
 ### Tests unitaires et de composants (Vitest)
 
-`npm test` lance 111 tests répartis en deux projets Vitest :
+`npm test` lance 127 tests répartis en deux projets Vitest :
 
-- `unit` (environnement Node, fichiers `*.test.ts`) : logique pure, 87 tests ;
-- `components` (jsdom et React Testing Library, fichiers `*.test.tsx`) : 24 tests de composants.
+- `unit` (environnement Node, fichiers `*.test.ts`) : logique pure, 90 tests ;
+- `components` (jsdom et React Testing Library, fichiers `*.test.tsx`) : 37 tests de composants.
 
 Tests unitaires :
 
@@ -235,7 +236,9 @@ Tests de composants (l'API est simulée avec `vi.mock`) :
 
 - `src/components/__tests__/states-and-form.test.tsx` : rôles ARIA des états (chargement, erreur, vide), bouton « Réessayer » au clavier, libellés et erreurs des champs ;
 - `src/components/__tests__/nav-links.test.tsx` : liens selon le rôle, `aria-current` sur la page courante ;
-- `src/app/login/login-form.test.tsx` : champs étiquetés, saisie au clavier, erreur renvoyée, nom conservé ;
+- `src/app/login/login-form.test.tsx` : champs étiquetés, saisie au clavier, erreur renvoyée, nom conservé, comptes de démonstration ;
+- `src/app/login/api-status.test.tsx` : message pendant le réveil de l'API ;
+- `src/app/(app)/projects/[id]/stories/suggest/story-suggestions.test.tsx` : suggestions modifiables, création d'une seule suggestion, messages 429 et 503 ;
 - `src/app/(app)/sprint/sprint-form.test.tsx` : date de fin antérieure refusée sans appel à l'API, création du sprint puis du sprint backlog, erreur de l'API ;
 - `src/app/(app)/sprint/sprint-board.test.tsx` : colonnes, déplacement par bouton avec appel `PUT /api/tasks/{id}/status`, retour arrière si l'API refuse, lecture seule ;
 - `src/app/(app)/dashboard/burndown-chart.test.tsx` : description du graphique, légende, tableau des données.
