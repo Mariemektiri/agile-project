@@ -2,85 +2,87 @@
 
 [![CI](https://github.com/Mariemektiri/agile-project/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Mariemektiri/agile-project/actions/workflows/ci.yml)
 
-Application de gestion de projets Agile (Scrum) : une API REST Spring Boot et une interface web Next.js. Elle couvre le product backlog, les epics, les user stories, les sprints et les tâches, avec une authentification JWT et des droits par rôle. Elle se lance avec Docker Compose ou sur Kubernetes, et expose des métriques Prometheus visualisées dans Grafana.
+An Agile (Scrum) project management application: a Spring Boot REST API and a Next.js web interface. It covers the product backlog, epics, user stories, sprints and tasks, with JWT authentication and role-based permissions. It runs with Docker Compose or on Kubernetes, and exposes Prometheus metrics displayed in Grafana.
 
-![Tableau de bord d'un sprint](docs/screenshots/tableau-de-bord.png)
+The web interface is in French.
 
-## Sommaire
+![Sprint dashboard](docs/screenshots/tableau-de-bord.png)
 
-- [Présentation](#présentation)
-- [Fonctionnalités](#fonctionnalités)
-- [Stack technique](#stack-technique)
+## Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Tech stack](#tech-stack)
 - [Installation](#installation)
 - [Tests](#tests)
-- [Captures d'écran](#captures-décran)
-- [Limites connues](#limites-connues)
+- [Screenshots](#screenshots)
+- [Known limitations](#known-limitations)
 
-## Présentation
+## Overview
 
-Une équipe Scrum y suit son travail, du product backlog jusqu'au burndown du sprint. Chaque membre se connecte avec un rôle, qui détermine ce qu'il voit et ce qu'il peut modifier, dans l'API comme dans l'interface.
+A Scrum team tracks its work here, from the product backlog to the sprint burndown. Each member logs in with a role, which determines what they can see and change, in the API as well as in the interface.
 
-### Rôles
+### Roles
 
-| Rôle | Description |
+| Role | Description |
 |------|-------------|
-| `PO` | Product Owner : crée le product backlog, les epics et les user stories |
-| `SCRUM_MASTER` | Gère les sprints, les utilisateurs et l'affectation des tâches |
-| `DEV` | Développeur : crée les tâches et met à jour leur statut |
+| `PO` | Product Owner: creates the product backlog, epics and user stories |
+| `SCRUM_MASTER` | Manages sprints, users and task assignment |
+| `DEV` | Developer: creates tasks and updates their status |
 
-### Règles métier
+### Business rules
 
-- Une user story ne peut pas passer à `DONE` si elle n'a aucune tâche (réponse `400`).
-- `storyPoints` est facultatif ; s'il est fourni, il doit être un entier strictement positif (réponse `400` `VALIDATION_ERROR`).
-- Une tâche ne peut être affectée qu'à un utilisateur de rôle `DEV` (réponse `400`).
-- Le mot de passe est chiffré (BCrypt) et n'apparaît jamais dans les réponses.
-- Un nom d'utilisateur est unique, sans tenir compte de la casse (réponse `409` `USERNAME_ALREADY_TAKEN`).
-- Sans jeton, ou avec un jeton expiré ou invalide, l'API répond `401` ; avec un rôle insuffisant, `403`.
+- A user story cannot move to `DONE`, or be created as `DONE`, if it has no tasks (`400` response).
+- `storyPoints` is optional; if provided, it must be a strictly positive integer (`400` `VALIDATION_ERROR` response).
+- A task can only be assigned to a user with the `DEV` role (`400` response).
+- Passwords are hashed (BCrypt) and never appear in responses.
+- Usernames are unique, ignoring case (`409` `USERNAME_ALREADY_TAKEN` response).
+- Without a token, or with an expired or invalid one, the API answers `401`; with an insufficient role, `403`.
 
-## Fonctionnalités
+## Features
 
-### Interface web
+### Web interface
 
-- **Connexion** : le JWT renvoyé par l'API est gardé dans un cookie httpOnly, illisible par le JavaScript du navigateur. Les pages sont protégées et chaque rôle arrive sur sa page : projets pour le PO et le Scrum Master, sprint en cours pour le développeur.
-- **Projets** : liste et création des projets (product backlogs), des epics et des user stories.
-- **Backlog** : recherche, filtres par statut, priorité MoSCoW et epic, tri. Les stories se réordonnent par glisser-déposer, à la souris ou au clavier, et leur priorité MoSCoW se change depuis la liste.
-- **Sprint en cours** : tableau à trois colonnes (À faire, En cours, Terminé). Les cartes se déplacent par glisser-déposer ou avec des boutons utilisables au clavier, et la barre d'avancement montre la part des tâches terminées et le temps écoulé. Le Scrum Master crée les sprints et y affecte les stories.
-- **Tableau de bord** : stories du sprint par statut, vélocité par sprint (nombre de stories terminées) et burndown calculé par l'API. Chaque graphique a un tableau « Voir les données ».
-- **Accessibilité et responsive** : libellés sur tous les champs, contrastes vérifiés avec axe-core, navigation au clavier, mise en page adaptée aux écrans de 375 px.
+- **Login**: the JWT returned by the API is kept in an httpOnly cookie, which the browser's JavaScript cannot read. Pages are protected and each role lands on its own page: projects for the PO and the Scrum Master, the current sprint for developers.
+- **Projects**: list and create projects (product backlogs), epics and user stories.
+- **Backlog**: search, filters by status, MoSCoW priority and epic, and sorting. Stories are reordered by drag and drop, with the mouse or the keyboard, and their MoSCoW priority can be changed from the list.
+- **Current sprint**: a three-column board ("À faire", "En cours", "Terminé": to do, in progress, done). Cards move by drag and drop or with keyboard-accessible buttons, and the progress bar shows the share of completed tasks and the time elapsed. The Scrum Master creates sprints and assigns stories to them.
+- **Dashboard**: sprint stories by status, velocity per sprint (number of completed stories) and a burndown computed by the API. Each chart has a "Voir les données" (view data) table.
+- **Accessibility and responsive design**: labels on every field, contrast checked with axe-core, keyboard navigation, layout adapted to 375 px screens.
 
-Le détail des pages, des droits et des choix techniques est dans [frontend/README.md](frontend/README.md).
+Pages, permissions and technical choices are detailed in [frontend/README.md](frontend/README.md) (in French).
 
-### API REST
+### REST API
 
-| Ressource | Chemin |
-|-----------|--------|
-| Authentification | `POST /api/auth/register`, `POST /api/auth/login` (renvoie le JWT) |
-| Utilisateurs | `/api/users` |
+| Resource | Path |
+|----------|------|
+| Authentication | `POST /api/auth/register`, `POST /api/auth/login` (returns the JWT) |
+| Users | `/api/users` |
 | Epics | `/api/epics` |
 | Product backlogs | `/api/product-backlogs` |
 | Sprint backlogs | `/api/sprint-backlogs` |
-| Sprints | `/api/sprints` (dont `GET /{id}/burndown`, ouvert à tous les rôles authentifiés) |
-| User stories | `/api/user-stories` (dont `PUT /{id}/status`, `/priority`, `/moscow`, `/assign-to-sprint`, et `POST /generate`) |
-| Tâches | `/api/tasks` (dont `PUT /{taskId}/assign/{devId}` et `/{id}/status`) |
+| Sprints | `/api/sprints` (including `GET /{id}/burndown`, open to all authenticated roles) |
+| User stories | `/api/user-stories` (including `PUT /{id}/status`, `/priority`, `/moscow`, `/assign-to-sprint`, and `POST /generate`) |
+| Tasks | `/api/tasks` (including `PUT /{taskId}/assign/{devId}` and `/{id}/status`) |
 
-Les appels (sauf inscription et login) demandent l'en-tête `Authorization: Bearer <jwt>`. La documentation interactive est servie par Swagger UI sur `/swagger-ui/index.html`. Une copie de la spécification OpenAPI est versionnée dans [docs/openapi.json](docs/openapi.json) ; elle s'importe dans Postman ou Insomnia :
+All calls except registration and login require the `Authorization: Bearer <jwt>` header. Interactive documentation is served by Swagger UI at `/swagger-ui/index.html`. A copy of the OpenAPI specification is versioned in [docs/openapi.json](docs/openapi.json); it can be imported into Postman or Insomnia:
 
 ![Swagger UI](docs/screenshots/swagger-ui.png)
 
-### Historique des statuts et burndown
+### Status history and burndown
 
-#### Historique
+#### History
 
-Chaque changement de statut d'une user story est enregistré dans `status_history` : story, ancien statut, nouveau statut, date et nom de l'utilisateur authentifié. La création d'une story avec un statut est enregistrée aussi, avec un ancien statut vide. Un statut inchangé ou un changement refusé (par exemple `DONE` sans tâche) ne crée pas de ligne. L'enregistrement se fait dans la même transaction que le changement de statut. La date est celle du fuseau horaire du serveur.
+Every status change of a user story is recorded in `status_history`: story, old status, new status, date and name of the authenticated user. Creating a story with a status is recorded too, with an empty old status. An unchanged status or a rejected change (for example `DONE` without tasks) does not create a row. The record is written in the same transaction as the status change. Dates use the server's time zone.
 
 #### Burndown
 
-`GET /api/sprints/{id}/burndown` renvoie, pour chaque jour du sprint (début et fin inclus) :
+`GET /api/sprints/{id}/burndown` returns, for each day of the sprint (start and end included):
 
-- `remaining` : le travail restant réel en fin de journée, c'est-à-dire la somme des stories du sprint qui ne sont pas `DONE` à ce moment-là d'après l'historique ; vide pour un jour futur ;
-- `ideal` : la ligne idéale, qui descend linéairement du total le premier jour à 0 le dernier jour (arrondie à 2 décimales).
+- `remaining`: the actual work remaining at the end of the day, i.e. the sum of the sprint's stories that are not `DONE` at that point according to the history; empty for a future day;
+- `ideal`: the ideal line, which goes down linearly from the total on the first day to 0 on the last day (rounded to 2 decimals).
 
-L'unité (`unit`) est `STORY_POINTS` si au moins une story du sprint a des `storyPoints` ; une story sans estimation compte alors pour 1. Sinon l'unité est `STORIES` (nombre de stories).
+The unit (`unit`) is `STORY_POINTS` if at least one story in the sprint has `storyPoints`; a story without an estimate then counts as 1. Otherwise the unit is `STORIES` (number of stories).
 
 ```bash
 curl http://localhost:8080/api/sprints/1/burndown -H "Authorization: Bearer <jwt>"
@@ -94,167 +96,167 @@ curl http://localhost:8080/api/sprints/1/burndown -H "Authorization: Bearer <jwt
          {"date":"2026-03-06","remaining":null,"ideal":0.0}]}
 ```
 
-Cet exemple est le scénario de référence des tests (`BurndownCalculatorTest`, `BurndownIntegrationTest`), calculé à la main dans le commentaire de la classe de test.
+This example is the reference scenario of the tests (`BurndownCalculatorTest`, `BurndownIntegrationTest`), computed by hand in the comment of the test class.
 
-Réponses d'erreur : `404` si le sprint n'existe pas, `400` si le sprint n'a pas de dates ou si la fin précède le début, `403` sans jeton.
+Error responses: `404` if the sprint does not exist, `400` if the sprint has no dates or ends before it starts, `401` without a token.
 
-#### Données antérieures à l'historique
+#### Data older than the history
 
-Les changements faits avant la migration V2 n'ont pas de date. Le calcul les traite ainsi :
+Changes made before migration V2 have no date. The computation handles them as follows:
 
-- une story `DONE` **sans aucun historique** a une date de fin inconnue. Elle est exclue du total et du restant, et son identifiant est listé dans `excludedStoryIds` ;
-- une story non terminée sans historique est comptée comme restante tous les jours ;
-- pour une story qui a un historique, le statut avant son premier changement enregistré est l'ancien statut de ce changement.
+- a `DONE` story **without any history** has an unknown completion date. It is excluded from the total and from the remaining work, and its identifier is listed in `excludedStoryIds`;
+- an unfinished story without history counts as remaining on every day;
+- for a story that has a history, the status before its first recorded change is the old status of that change.
 
-Il n'existe pas d'historique des affectations aux sprints. Le burndown prend les stories affectées au sprint au moment de l'appel, comme si elles l'étaient depuis le premier jour.
+There is no history of sprint assignments. The burndown uses the stories assigned to the sprint at the time of the call, as if they had been there since the first day.
 
-### Génération de user stories
+### User story generation
 
-`POST /api/user-stories/generate` (rôle `PO`) propose des user stories à partir d'une description libre :
+`POST /api/user-stories/generate` (`PO` role) suggests user stories from a free-form description:
 
 ```bash
 curl -X POST http://localhost:8080/api/user-stories/generate \
   -H "Authorization: Bearer <jwt>" -H "Content-Type: application/json" \
-  -d '{"description":"Les membres doivent pouvoir exporter le backlog en CSV."}'
+  -d '{"description":"Members must be able to export the backlog as CSV."}'
 ```
 
-Réponse : `source` (`LLM` ou `FALLBACK`), `generator` (modèle ou générateur utilisé), `reviewRequired` (toujours `true`), `notice` et `stories` (`title`, `description`, `acceptanceCriteria`).
+Response: `source` (`LLM` or `FALLBACK`), `generator` (model or generator used), `reviewRequired` (always `true`), `notice` and `stories` (`title`, `description`, `acceptanceCriteria`).
 
-> **Limite : les suggestions doivent être relues par le Product Owner.** Elles sont produites automatiquement et peuvent être incomplètes, inexactes ou hors sujet. L'endpoint n'enregistre rien : le Product Owner relit, corrige, puis crée les stories retenues avec `POST /api/user-stories`.
+> **Limitation: the suggestions must be reviewed by the Product Owner.** They are produced automatically and may be incomplete, inaccurate or off topic. The endpoint saves nothing: the Product Owner reviews and corrects them, then creates the selected stories with `POST /api/user-stories`.
 
-Configuration, uniquement par variables d'environnement (aucune clé dans le dépôt) :
+Configuration, through environment variables only (no key in the repository):
 
-| Variable | Défaut | Rôle |
-|----------|--------|------|
-| `ANTHROPIC_API_KEY` | (vide) | clé de l'API Messages d'Anthropic ; sans clé, la génération est indisponible |
-| `STORY_GENERATION_MODEL` | `claude-opus-5-5` | modèle utilisé |
-| `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | URL de l'API |
-| `STORY_GENERATION_TIMEOUT_SECONDS` | `120` | délai maximal d'un appel |
-| `STORY_GENERATION_MAX_DESCRIPTION_LENGTH` | `4000` | longueur maximale de la description (au-delà : `400`) |
-| `STORY_GENERATION_FALLBACK_ENABLED` | `false` | active le mode de secours |
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `ANTHROPIC_API_KEY` | (empty) | key for Anthropic's Messages API; without a key, generation is unavailable |
+| `STORY_GENERATION_MODEL` | `claude-opus-5-5` | model used |
+| `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | API URL |
+| `STORY_GENERATION_TIMEOUT_SECONDS` | `120` | maximum duration of a call |
+| `STORY_GENERATION_MAX_DESCRIPTION_LENGTH` | `4000` | maximum length of the description (beyond it: `400`) |
+| `STORY_GENERATION_FALLBACK_ENABLED` | `false` | enables fallback mode |
 
-| Situation | Réponse |
-|-----------|---------|
-| description vide ou trop longue | `400` |
-| rôle autre que `PO` | `403` |
-| génération réussie | `200`, `source: "LLM"`, au plus 10 stories |
-| clé absente, erreur de l'API, refus du modèle ou réponse tronquée, mode de secours désactivé | `503`, `error: "GENERATION_UNAVAILABLE"` |
-| même cas, mode de secours activé | `200`, `source: "FALLBACK"` |
+| Situation | Response |
+|-----------|----------|
+| empty or overlong description | `400` |
+| role other than `PO` | `403` |
+| successful generation | `200`, `source: "LLM"`, at most 10 stories |
+| missing key, API error, model refusal or truncated response, with fallback mode disabled | `503`, `error: "GENERATION_UNAVAILABLE"` |
+| same cases, with fallback mode enabled | `200`, `source: "FALLBACK"` |
 
-Le **mode de secours** (désactivé par défaut) n'utilise pas de LLM : il découpe la description en phrases et transforme chacune en brouillon « En tant qu'utilisateur, je veux … », avec des critères d'acceptation « À définir par le Product Owner ». C'est une simple reformulation du texte fourni, qui demande encore plus de relecture.
+**Fallback mode** (disabled by default) does not use an LLM: it splits the description into sentences and turns each one into a draft in French, "En tant qu'utilisateur, je veux …" ("As a user, I want …"), with "À définir par le Product Owner" ("To be defined by the Product Owner") as acceptance criteria. It only rephrases the text provided, so it needs even more review.
 
-Avec Docker Compose, les variables `ANTHROPIC_API_KEY` et `STORY_GENERATION_FALLBACK_ENABLED` du poste (ou du fichier `.env`) sont transmises au conteneur. Sur Kubernetes, `ANTHROPIC_API_KEY` est lue dans le Secret `agile-secrets` ; si elle est absente, l'API démarre et la génération répond `503`.
+With Docker Compose, the `ANTHROPIC_API_KEY` and `STORY_GENERATION_FALLBACK_ENABLED` variables of the host (or of the `.env` file) are passed to the container. On Kubernetes, `ANTHROPIC_API_KEY` is read from the `agile-secrets` Secret; if it is missing, the API still starts and generation answers `503`.
 
-Exemple avec le mode de secours :
+Example with fallback mode:
 
 ```bash
 STORY_GENERATION_FALLBACK_ENABLED=true docker compose up --build
 ```
 
-## Stack technique
+## Tech stack
 
-| Domaine | Outils |
-|---------|--------|
+| Area | Tools |
+|------|-------|
 | API | Java 17, Spring Boot 4.0.1 (Web MVC, Data JPA, Security, Validation, Actuator) |
-| Interface web | Next.js 16.5 (App Router), React 19.3, TypeScript 5, Tailwind CSS 4.3, Recharts 3, dnd-kit, React Hook Form et zod, client typé openapi-fetch |
-| Base de données | MySQL 8.0, migrations Flyway |
-| Sécurité | JWT (jjwt 0.13.0), BCrypt |
-| Documentation d'API | springdoc-openapi 3.0.3 (Swagger UI) |
-| Génération de stories | SDK Java officiel d'Anthropic 3.16.0 |
-| Observabilité | Micrometer, Prometheus, Grafana (chart Helm `kube-prometheus-stack`) |
-| Tests | API : JUnit 5, Mockito, Testcontainers 2.0.3, JaCoCo 0.8.14 ; interface : Vitest 5, React Testing Library, Playwright 1.65, axe-core |
-| Conteneurs et déploiement | Docker, Docker Compose, Kubernetes (minikube), Kustomize, Helm |
+| Web interface | Next.js 16.5 (App Router), React 19.3, TypeScript 5, Tailwind CSS 4.3, Recharts 3, dnd-kit, React Hook Form and zod, typed openapi-fetch client |
+| Database | MySQL 8.0, Flyway migrations |
+| Security | JWT (jjwt 0.13.0), BCrypt |
+| API documentation | springdoc-openapi 3.0.3 (Swagger UI) |
+| Story generation | Anthropic's official Java SDK 3.16.0 |
+| Observability | Micrometer, Prometheus, Grafana (`kube-prometheus-stack` Helm chart) |
+| Tests | API: JUnit 5, Mockito, Testcontainers 2.0.3, JaCoCo 0.8.14; interface: Vitest 5, React Testing Library, Playwright 1.65, axe-core |
+| Containers and deployment | Docker, Docker Compose, Kubernetes (minikube), Kustomize, Helm |
 | CI/CD | GitHub Actions, GitHub Container Registry (ghcr.io) |
 
 ### Architecture
 
 ```mermaid
 flowchart LR
-    browser([Navigateur]) --> ingfront[Ingress nginx<br/>app.agile.local]
-    client([Client HTTP]) --> ingress[Ingress nginx<br/>agile.local]
-    subgraph cluster[Cluster Kubernetes]
-        ingfront --> front[Pod agile-frontend<br/>Next.js]
+    browser([Browser]) --> ingfront[nginx Ingress<br/>app.agile.local]
+    client([HTTP client]) --> ingress[nginx Ingress<br/>agile.local]
+    subgraph cluster[Kubernetes cluster]
+        ingfront --> front[agile-frontend pod<br/>Next.js]
         front -- API_URL --> svc
-        ingress --> svc[Service agile-api<br/>port 80]
+        ingress --> svc[agile-api Service<br/>port 80]
         svc --> api
-        subgraph api[Pod agile-api - Spring Boot]
+        subgraph api[agile-api pod - Spring Boot]
             direction TB
-            sec[Filtre JWT<br/>Spring Security] --> ctrl[Contrôleurs REST]
+            sec[JWT filter<br/>Spring Security] --> ctrl[REST controllers]
             ctrl --> srv[Services]
-            srv --> repo[Repositories JPA]
+            srv --> repo[JPA repositories]
         end
-        repo --> mysql[(MySQL 8.0<br/>StatefulSet + volume 1 Gi)]
+        repo --> mysql[(MySQL 8.0<br/>StatefulSet + 1 Gi volume)]
         prom[Prometheus] -- scrape :8081/actuator/prometheus --> api
         graf[Grafana] --> prom
     end
-    srv -. optionnel .-> llm[API de LLM<br/>génération de stories]
-    gha[GitHub Actions] -- image par commit --> ghcr[(ghcr.io)]
+    srv -. optional .-> llm[LLM API<br/>story generation]
+    gha[GitHub Actions] -- one image per commit --> ghcr[(ghcr.io)]
 ```
 
-Le navigateur ne parle qu'au frontend : le serveur Next.js appelle l'API avec le JWT de la session, conservé dans un cookie httpOnly.
+The browser only talks to the frontend: the Next.js server calls the API with the session's JWT, kept in an httpOnly cookie.
 
-L'API suit une architecture en couches : `controller` → `service` → `repository`, avec des DTO pour certains échanges et une gestion centralisée des erreurs (`GlobalExceptionHandler`). Les endpoints Actuator (santé, métriques) sont servis sur un port dédié, `8081`, qui n'est pas routé par l'Ingress.
+The API follows a layered architecture: `controller` → `service` → `repository`, with DTOs for some exchanges and centralised error handling (`GlobalExceptionHandler`). The Actuator endpoints (health, metrics) are served on a dedicated port, `8081`, which the Ingress does not route.
 
-Deux patrons de conception sont utilisés :
+Two design patterns are used:
 
-- **Strategy** (`strategy/moscow`) : la priorisation MoSCoW (MUST, SHOULD, COULD, WONT) est appliquée par une stratégie dédiée à chaque niveau.
-- **Observer** (`event` et `observer`) : un événement est publié à chaque changement de statut d'une user story, et des observateurs réagissent. `StatusHistoryObserver` enregistre ce changement dans la table `status_history`.
+- **Strategy** (`strategy/moscow`): MoSCoW prioritisation (MUST, SHOULD, COULD, WONT) is applied by a dedicated strategy for each level.
+- **Observer** (`event` and `observer`): an event is published on every status change of a user story, and observers react to it. `StatusHistoryObserver` records the change in the `status_history` table.
 
 ## Installation
 
-### Avec Docker Compose
+### With Docker Compose
 
 ```bash
-cp .env.example .env      # une seule fois, puis renseigner JWT_SECRET (openssl rand -base64 48)
+cp .env.example .env      # once only, then fill in JWT_SECRET (openssl rand -base64 48)
 docker compose up --build
 ```
 
-`JWT_SECRET` signe les jetons de connexion. Elle est obligatoire : sans elle, Docker Compose s'arrête avec un message explicite. Le fichier `.env` n'est pas versionné.
+`JWT_SECRET` signs the login tokens. It is required: without it, Docker Compose stops with an explicit message. The `.env` file is not versioned.
 
-Trois services démarrent :
+Three services start:
 
-- `db` : MySQL 8.0 ;
-- `app` : l'API ;
-- `frontend` : l'interface Next.js, construite depuis `frontend/Dockerfile`.
+- `db`: MySQL 8.0;
+- `app`: the API;
+- `frontend`: the Next.js interface, built from `frontend/Dockerfile`.
 
-L'interface est sur `http://localhost:3000`. Elle appelle l'API par le réseau compose (`API_URL=http://app:8080`). L'API écoute sur `http://localhost:8080` et Actuator sur `http://localhost:8081`. Le mot de passe MySQL se définit avec `DB_PASSWORD` (valeur par défaut : `changeme`) :
+The interface is at `http://localhost:3000`. It calls the API over the compose network (`API_URL=http://app:8080`). The API listens on `http://localhost:8080` and Actuator on `http://localhost:8081`. The MySQL password is set with `DB_PASSWORD` (default: `changeme`):
 
 ```bash
-DB_PASSWORD=monMotDePasse docker compose up --build
+DB_PASSWORD=myPassword docker compose up --build
 ```
 
-Vérifié avec une base vierge : MySQL est sain, `/actuator/health` répond `200`, le frontend est sain (sa sonde lit `/login`), et les 11 parcours Playwright passent contre cette pile. Sur le poste de test, les ports 3306 et 8080 étaient déjà pris : la vérification a donc remappé les ports côté hôte avec un fichier d'override.
+Checked with an empty database: MySQL is healthy, `/actuator/health` answers `200`, the frontend is healthy (its probe reads `/login`), and the 11 Playwright journeys pass against this stack. On the test machine, ports 3306 and 8080 were already taken, so the check remapped the host ports with an override file.
 
-### Données de démonstration
+### Demo data
 
-Le script [scripts/donnees-demo.mjs](scripts/donnees-demo.mjs) remplit une base vide avec des données **fictives** : une équipe de quatre personnes inventées, un projet « Réservation de salles de réunion », 3 epics, 16 user stories et 3 sprints (deux terminés, un en cours). Les captures d'écran de ce README ont été prises sur ces données.
+The [scripts/donnees-demo.mjs](scripts/donnees-demo.mjs) script fills an empty database with **fictional** data: a team of four invented people, a meeting room booking project ("Réservation de salles de réunion"), 3 epics, 16 user stories and 3 sprints (two finished, one in progress). The screenshots in this README were taken with this data.
 
 ```bash
 docker compose up -d --build
-node scripts/donnees-demo.mjs      # Node 22 ; API attendue sur http://localhost:8080 (variable DEMO_API)
+node scripts/donnees-demo.mjs      # Node 22; API expected at http://localhost:8080 (DEMO_API variable)
 ```
 
-Tout est créé par l'API, avec les vrais rôles et les vraies règles métier. Une seule étape passe par la base : l'API date chaque changement de statut de l'instant présent, ce qui donnerait un burndown d'un seul jour. Le script recale donc ensuite en SQL les dates de l'historique des statuts (`status_history`) sur les jours des sprints, via `docker compose exec db`.
+Everything is created through the API, with the real roles and the real business rules. Only one step goes through the database: the API dates every status change with the current time, which would give a one-day burndown. The script therefore moves the dates of the status history (`status_history`) onto the sprint days in SQL, through `docker compose exec db`.
 
-| Compte | Rôle |
-|--------|------|
+| Account | Role |
+|---------|------|
 | `camille.po` | Product Owner |
 | `julien.sm` | Scrum Master |
-| `sarah.dev` | Développeur |
-| `karim.dev` | Développeur |
+| `sarah.dev` | Developer |
+| `karim.dev` | Developer |
 
-Mot de passe commun : `Demo#2026`. Les dates des sprints sont calculées à partir du jour où le script est lancé. Pour repartir de zéro : `docker compose down -v`.
+Shared password: `Demo#2026`. Sprint dates are computed from the day the script is run. To start again from scratch: `docker compose down -v`.
 
-### En local
+### Running locally
 
-Il faut un serveur MySQL. La connexion se configure par variables d'environnement :
+A MySQL server is required. The connection is configured with environment variables:
 
-| Variable | Valeur par défaut |
-|----------|-------------------|
+| Variable | Default value |
+|----------|---------------|
 | `DB_URL` | `jdbc:mysql://localhost:3306/agile_db?createDatabaseIfNotExist=true` |
 | `DB_USERNAME` | `root` |
-| `DB_PASSWORD` | (vide) |
-| `JWT_SECRET` | aucune : obligatoire, 32 caractères minimum, sinon l'API refuse de démarrer |
+| `DB_PASSWORD` | (empty) |
+| `JWT_SECRET` | none: required, at least 32 characters, otherwise the API refuses to start |
 | `MANAGEMENT_PORT` | `8081` |
 
 ```bash
@@ -262,88 +264,88 @@ export JWT_SECRET="$(openssl rand -base64 48)"
 ./mvnw spring-boot:run
 ```
 
-Pour l'interface, dans un autre terminal :
+For the interface, in another terminal:
 
 ```bash
 cd frontend
-cp .env.example .env.local   # API_URL=http://localhost:8080 si l'API tourne en local
+cp .env.example .env.local   # API_URL=http://localhost:8080 if the API runs locally
 npm install
 npm run dev                  # http://localhost:3000
 ```
 
-### Schéma de la base
+### Database schema
 
-Le schéma est créé par les migrations Flyway de `src/main/resources/db/migration`, appliquées au démarrage. Hibernate vérifie seulement que les entités correspondent (`ddl-auto=validate`).
+The schema is created by the Flyway migrations in `src/main/resources/db/migration`, applied at startup. Hibernate only checks that the entities match it (`ddl-auto=validate`).
 
-| Version | Contenu |
+| Version | Content |
 |---------|---------|
-| V1 | schéma initial, identique à celui que Hibernate créait auparavant |
-| V2 | table `status_history` |
-| V3 | colonne `story_points` sur `user_story` |
-| V4 | nom d'utilisateur unique (`uk_user_username`) ; les doublons déjà présents sont renommés en `<nom>-doublon-<id>`, le compte le plus ancien garde son nom |
+| V1 | initial schema, identical to the one Hibernate used to create |
+| V2 | `status_history` table |
+| V3 | `story_points` column on `user_story` |
+| V4 | unique username (`uk_user_username`); existing duplicates are renamed to `<name>-doublon-<id>`, and the oldest account keeps its name |
 
-Une base existante créée avant Flyway est marquée en V1 au premier démarrage (`baseline-on-migrate`), puis reçoit les migrations suivantes. Le passage à V3 a été vérifié sur une copie de la base du cluster minikube.
+An existing database created before Flyway is marked as V1 on the first startup (`baseline-on-migrate`), then receives the following migrations. The upgrade to V3 was checked on a copy of the minikube cluster's database.
 
-### Premier appel
+### First call
 
 ```bash
-# Inscription puis login (le login renvoie le JWT)
+# Register, then log in (login returns the JWT)
 curl -X POST http://localhost:8080/api/auth/register -H "Content-Type: application/json" \
   -d '{"username":"alice","email":"alice@example.com","password":"motdepasse","role":"PO"}'
 curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" \
   -d '{"username":"alice","password":"motdepasse"}'
 ```
 
-### Déploiement Kubernetes
+### Kubernetes deployment
 
-Les manifestes sont dans `k8s/` :
+The manifests are in `k8s/`:
 
-| Fichier | Contenu |
-|---------|---------|
-| `namespace.yaml` | namespace `agile-project` |
-| `configmap.yaml` | nom de la base, URL JDBC, et pour le frontend `API_URL` (`http://agile-api`) et `COOKIE_SECURE` (`false`) |
-| `secret.example.yaml` | modèle du Secret (mots de passe MySQL, `JWT_SECRET`, et `ANTHROPIC_API_KEY` facultative) ; le vrai `secret.yaml` n'est pas versionné |
-| `mysql-statefulset.yaml` | StatefulSet MySQL 8.0 avec volume persistant de 1 Gi et Service headless `mysql` |
-| `api-deployment.yaml` | Deployment de l'API : initContainer qui attend MySQL, sondes readiness et liveness sur `/actuator/health`, requests et limits de ressources |
-| `api-service.yaml` | Service `agile-api` : port `80` (API) et `8081` (Actuator) |
-| `ingress.yaml` | Ingress nginx sur l'hôte `agile.local` vers le port `80` du Service |
-| `frontend-deployment.yaml` | Deployment du frontend : `API_URL` et `COOKIE_SECURE` lus dans le ConfigMap, sondes readiness et liveness sur `/login`, requests et limits de ressources, exécution non root (uid 1000) sans élévation de privilèges |
-| `frontend-service.yaml` | Service `agile-frontend` : port `80` vers le port `3000` du conteneur |
-| `frontend-ingress.yaml` | Ingress nginx sur l'hôte `app.agile.local` vers le Service du frontend ; l'Ingress de l'API ne change pas |
-| `kustomization.yaml` | liste des manifestes appliqués par `kubectl apply -k k8s` (sans le Secret) |
+| File | Content |
+|------|---------|
+| `namespace.yaml` | `agile-project` namespace |
+| `configmap.yaml` | database name, JDBC URL, and for the frontend `API_URL` (`http://agile-api`) and `COOKIE_SECURE` (`false`) |
+| `secret.example.yaml` | template for the Secret (MySQL passwords, `JWT_SECRET`, and optional `ANTHROPIC_API_KEY`); the real `secret.yaml` is not versioned |
+| `mysql-statefulset.yaml` | MySQL 8.0 StatefulSet with a 1 Gi persistent volume and a headless `mysql` Service |
+| `api-deployment.yaml` | API Deployment: initContainer that waits for MySQL, readiness and liveness probes on `/actuator/health`, resource requests and limits |
+| `api-service.yaml` | `agile-api` Service: ports `80` (API) and `8081` (Actuator) |
+| `ingress.yaml` | nginx Ingress on host `agile.local`, to port `80` of the Service |
+| `frontend-deployment.yaml` | frontend Deployment: `API_URL` and `COOKIE_SECURE` read from the ConfigMap, readiness and liveness probes on `/login`, resource requests and limits, runs as non-root (uid 1000) without privilege escalation |
+| `frontend-service.yaml` | `agile-frontend` Service: port `80` to port `3000` of the container |
+| `frontend-ingress.yaml` | nginx Ingress on host `app.agile.local`, to the frontend Service; the API Ingress is unchanged |
+| `kustomization.yaml` | list of the manifests applied by `kubectl apply -k k8s` (without the Secret) |
 
-#### Installation sur minikube
+#### Installing on minikube
 
-Prérequis : Docker, `kubectl` et `minikube`.
+Prerequisites: Docker, `kubectl` and `minikube`.
 
 ```bash
-# 1. Démarrer le cluster et activer l'Ingress
+# 1. Start the cluster and enable the Ingress
 minikube start --driver=docker --cpus=4 --memory=6144
 minikube addons enable ingress
 
-# 2. Construire les images et les charger dans minikube
+# 2. Build the images and load them into minikube
 docker build -t agile-project:1.0 .
 docker build -t agile-frontend:1.0 frontend
 minikube image load agile-project:1.0
 minikube image load agile-frontend:1.0
 
-# 3. Créer le Secret : copier le modèle puis remplacer les valeurs "a-remplacer"
-#    (JWT_SECRET : openssl rand -base64 48)
+# 3. Create the Secret: copy the template, then replace the "a-remplacer" values
+#    (JWT_SECRET: openssl rand -base64 48)
 cp k8s/secret.example.yaml k8s/secret.yaml
 
-# 4. Déployer
+# 4. Deploy
 kubectl apply -f k8s/namespace.yaml
 kubectl apply -f k8s/secret.yaml
 kubectl apply -k k8s
 
-# 5. Attendre que MySQL, l'API et le frontend soient prêts
+# 5. Wait until MySQL, the API and the frontend are ready
 kubectl -n agile-project rollout status statefulset/mysql --timeout=300s
 kubectl -n agile-project rollout status deployment/agile-api --timeout=400s
 kubectl -n agile-project rollout status deployment/agile-frontend --timeout=180s
 kubectl -n agile-project get pods
 ```
 
-Pour déployer une nouvelle version de l'image :
+To deploy a new version of the image:
 
 ```bash
 docker build -t agile-project:1.0 .
@@ -351,213 +353,208 @@ minikube image load --overwrite=true agile-project:1.0
 kubectl -n agile-project rollout restart deployment/agile-api
 ```
 
-Même principe pour le frontend, avec `agile-frontend:1.0` et `deployment/agile-frontend`.
+The same applies to the frontend, with `agile-frontend:1.0` and `deployment/agile-frontend`.
 
 ![kubectl get pods](docs/screenshots/kubectl-get-pods.png)
 
-#### Vérifier que l'API répond
+#### Checking that the API responds
 
-Via l'Ingress, depuis le nœud minikube :
+Through the Ingress, from the minikube node:
 
 ```bash
 minikube ssh "curl -s -H 'Host: agile.local' -H 'Content-Type: application/json' -d '{\"username\":\"demo\",\"email\":\"demo@example.com\",\"password\":\"demo1234\",\"role\":\"PO\"}' http://localhost/api/auth/register"
 ```
 
-Depuis le poste, avec un port-forward :
+From the host, with a port-forward:
 
 ```bash
 kubectl -n agile-project port-forward svc/agile-api 18080:80 18081:8081
-# dans un autre terminal
+# in another terminal
 curl http://localhost:18081/actuator/health
 ```
 
-Swagger UI est alors disponible sur `http://localhost:18080/swagger-ui/index.html`.
+Swagger UI is then available at `http://localhost:18080/swagger-ui/index.html`.
 
-#### Ouvrir l'interface
+#### Opening the interface
 
-Le frontend est servi par l'Ingress sur l'hôte `app.agile.local`. Avec le driver Docker, depuis le poste, passer par un port-forward du contrôleur nginx et ajouter `127.0.0.1 app.agile.local` au fichier hosts :
+The frontend is served by the Ingress on host `app.agile.local`. With the Docker driver, from the host, use a port-forward of the nginx controller and add `127.0.0.1 app.agile.local` to the hosts file:
 
 ```bash
 kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 18088:80
-# puis ouvrir http://app.agile.local:18088
+# then open http://app.agile.local:18088
 ```
 
-L'Ingress sert l'interface en HTTP simple, sur un hôte autre que `localhost`. Le navigateur y refuse un cookie `Secure` : c'est pourquoi le ConfigMap met `COOKIE_SECURE` à `false`. Ce comportement a été vérifié : avec `COOKIE_SECURE=true`, la connexion revient sur `/login`. Avec un Ingress en HTTPS, remettre `true`.
+The Ingress serves the interface over plain HTTP, on a host other than `localhost`. Browsers reject a `Secure` cookie there, which is why the ConfigMap sets `COOKIE_SECURE` to `false`. This behaviour was checked: with `COOKIE_SECURE=true`, logging in leads back to `/login`. With an HTTPS Ingress, set it back to `true`.
 
-Vérifié sur minikube : le pod est prêt, et les 11 parcours Playwright passent via l'Ingress (`E2E_BASE_URL=http://app.agile.local:18088`). Chrome y résolvait `app.agile.local` vers 127.0.0.1 avec l'option `--host-resolver-rules`, sans modifier le fichier hosts.
+Checked on minikube: the pod is ready, and the 11 Playwright journeys pass through the Ingress (`E2E_BASE_URL=http://app.agile.local:18088`). Chrome resolved `app.agile.local` to 127.0.0.1 with the `--host-resolver-rules` option, without changing the hosts file.
 
 ### Monitoring
 
-#### Santé et métriques
+#### Health and metrics
 
-| Endpoint (port `8081`) | Contenu |
+| Endpoint (port `8081`) | Content |
 |------------------------|---------|
-| `GET /actuator/health` | état de l'application et de la base (utilisé par les sondes Kubernetes) |
-| `GET /actuator/prometheus` | métriques Micrometer au format Prometheus : requêtes HTTP avec histogramme de latence, mémoire JVM, pool de connexions HikariCP… |
+| `GET /actuator/health` | state of the application and the database (used by the Kubernetes probes) |
+| `GET /actuator/prometheus` | Micrometer metrics in Prometheus format: HTTP requests with a latency histogram, JVM memory, HikariCP connection pool, etc. |
 
-#### Prometheus et Grafana
+#### Prometheus and Grafana
 
-Le dossier `monitoring/` contient :
+The `monitoring/` folder contains:
 
-| Fichier | Contenu |
-|---------|---------|
-| `kube-prometheus-stack-values.yaml` | valeurs Helm : Prometheus lit tous les ServiceMonitor du cluster, Grafana charge les dashboards des ConfigMap portant le label `grafana_dashboard=1` |
-| `servicemonitor.yaml` | fait scraper `/actuator/prometheus` (port `management`) toutes les 15 s |
-| `grafana-dashboard.json` | dashboard « Agile Project API » : requêtes par seconde, latence (p95 et moyenne), erreurs 5xx par seconde, mémoire JVM |
+| File | Content |
+|------|---------|
+| `kube-prometheus-stack-values.yaml` | Helm values: Prometheus reads every ServiceMonitor in the cluster, Grafana loads the dashboards from ConfigMaps labelled `grafana_dashboard=1` |
+| `servicemonitor.yaml` | has `/actuator/prometheus` (`management` port) scraped every 15 s |
+| `grafana-dashboard.json` | "Agile Project API" dashboard: requests per second, latency (p95 and average), 5xx errors per second, JVM memory |
 
-Installation, après le déploiement de l'API (prérequis : `helm`) :
+Installation, after deploying the API (prerequisite: `helm`):
 
 ```bash
-# 1. Installer kube-prometheus-stack
+# 1. Install kube-prometheus-stack
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update prometheus-community
 helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
   --namespace monitoring --create-namespace \
   -f monitoring/kube-prometheus-stack-values.yaml --wait --timeout 10m
 
-# 2. Déclarer la cible de scraping
+# 2. Declare the scraping target
 kubectl apply -f monitoring/servicemonitor.yaml
 
-# 3. Importer le dashboard dans Grafana
+# 3. Import the dashboard into Grafana
 kubectl -n monitoring create configmap agile-api-dashboard --from-file=monitoring/grafana-dashboard.json
 kubectl -n monitoring label configmap agile-api-dashboard grafana_dashboard=1
 ```
 
-Accès aux interfaces :
+Opening the interfaces:
 
 ```bash
-# Prometheus : http://localhost:19090 (Status > Targets : la cible agile-api doit être "up")
+# Prometheus: http://localhost:19090 (Status > Targets: the agile-api target must be "up")
 kubectl -n monitoring port-forward svc/monitoring-kube-prometheus-prometheus 19090:9090
 
-# Grafana : http://localhost:13000, utilisateur admin
+# Grafana: http://localhost:13000, user admin
 kubectl -n monitoring port-forward svc/monitoring-grafana 13000:80
-# mot de passe admin
+# admin password
 kubectl -n monitoring get secret monitoring-grafana -o jsonpath="{.data.admin-password}" | base64 -d
 ```
 
-Dashboard « Agile Project API » pendant un trafic de test (lectures, créations de stories, appels en erreur volontaires : `500` sur un sprint inexistant, `503` sur la génération sans clé) :
+"Agile Project API" dashboard during test traffic (reads, story creations, deliberate errors: `500` on a nonexistent sprint, which now answers `404`, and `503` on generation without a key):
 
-![Dashboard Grafana](docs/screenshots/grafana-dashboard.png)
+![Grafana dashboard](docs/screenshots/grafana-dashboard.png)
 
 ## Tests
 
-### API
+### API tests
 
 ```bash
 ./mvnw test      # tests
-./mvnw verify    # tests + rapport de couverture JaCoCo (target/site/jacoco/index.html)
+./mvnw verify    # tests + JaCoCo coverage report (target/site/jacoco/index.html)
 ```
 
-Docker doit être démarré : les tests d'intégration lancent une base MySQL 8.0 jetable avec Testcontainers (`AbstractMySqlIntegrationTest`), dont le schéma est créé par les migrations Flyway. Aucune base locale n'est nécessaire. Les tests n'appellent jamais l'API de LLM réelle.
+Docker must be running: the integration tests start a disposable MySQL 8.0 database with Testcontainers (`AbstractMySqlIntegrationTest`), whose schema is created by the Flyway migrations. No local database is needed. The tests never call the real LLM API.
 
-| Type | Classes | Ce qui est vérifié |
-|------|---------|--------------------|
-| Unitaires | `JwtUtilTest`, `UserStoryServiceTest`, `MoscowStrategiesTest`, `StatusHistoryObserverTest`, `BurndownCalculatorTest` | démarrage refusé sans clé JWT valide, règles du service avec des mocks, stratégies MoSCoW, enregistrement de l'historique, calcul du burndown à dates fixes (résultat vérifié à la main) |
-| Intégration services | `UserStoryServiceIntegrationTest`, `TaskServiceIntegrationTest`, `UserServiceIntegrationTest` | services sur MySQL : persistance, règles métier, chiffrement du mot de passe, erreurs « introuvable » |
-| Migration et déploiement | `UsernameUniqueMigrationTest`, `DeploymentSecretsTest` | V4 sur une base contenant des doublons ; clés lues dans le Secret Kubernetes et exigées par Docker Compose, aucune valeur réelle dans les modèles |
-| Intégration contrôleurs | `AuthControllerIntegrationTest`, `JwtFilterIntegrationTest`, `NotFoundIntegrationTest`, `UserControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest`, `BurndownIntegrationTest`, `OpenApiDocIntegrationTest` | requêtes HTTP avec un vrai JWT : inscription et login, droits par rôle, codes HTTP (400, 401, 403, 404, 409), absence du mot de passe dans les réponses, validation des story points, historique des statuts et burndown avec une horloge fixe, contrat `/v3/api-docs` utilisé par le frontend |
-| Génération de stories | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `UserStoryGenerationControllerIntegrationTest` | validation, mode de secours, requête envoyée et lecture de la réponse (faux serveur HTTP local), refus, réponse tronquée, erreur d'API, droits et codes HTTP, rien d'enregistré |
+| Type | Classes | What is checked |
+|------|---------|-----------------|
+| Unit | `JwtUtilTest`, `UserStoryServiceTest`, `MoscowStrategiesTest`, `StatusHistoryObserverTest`, `BurndownCalculatorTest` | startup refused without a valid JWT key, service rules with mocks, MoSCoW strategies, history recording, burndown computation with fixed dates (result checked by hand) |
+| Service integration | `UserStoryServiceIntegrationTest`, `TaskServiceIntegrationTest`, `UserServiceIntegrationTest` | services on MySQL: persistence, business rules, password hashing, "not found" errors |
+| Migration and deployment | `UsernameUniqueMigrationTest`, `DeploymentSecretsTest` | V4 on a database containing duplicates; keys read from the Kubernetes Secret, `JWT_SECRET` required by Docker Compose, no real value in the templates |
+| Controller integration | `AuthControllerIntegrationTest`, `JwtFilterIntegrationTest`, `NotFoundIntegrationTest`, `CreationIntegrationTest`, `UserControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest`, `BurndownIntegrationTest`, `OpenApiDocIntegrationTest` | HTTP requests with a real JWT: registration and login, role permissions, HTTP codes (400, 401, 403, 404, 409), no password in responses, creation never overwriting an existing item, story point validation, status history and burndown with a fixed clock, `/v3/api-docs` contract used by the frontend |
+| Story generation | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `UserStoryGenerationControllerIntegrationTest` | validation, fallback mode, request sent and response parsing (fake local HTTP server), refusal, truncated response, API error, permissions and HTTP codes, nothing saved |
 
-Dernière exécution (`./mvnw verify`) : 99 tests, 0 échec ; couverture JaCoCo de 73,6 % des lignes (694/943) et 80,4 % des branches (111/138).
+Last run (`./mvnw verify`): 106 tests, 0 failures; JaCoCo coverage of 76.9% of lines (731/950) and 81.6% of branches (111/136).
 
-### Interface web
+### Web interface tests
 
 ```bash
 cd frontend
-npm run lint && npm run typecheck && npm test   # ESLint, typage, Vitest
-npm run test:e2e                                # Playwright, API démarrée sur API_URL
+npm run lint && npm run typecheck && npm test   # ESLint, type checking, Vitest
+npm run test:e2e                                # Playwright, with the API running at API_URL
 ```
 
-- **Vitest** : 111 tests, dont 87 tests de logique (session, relais vers l'API, backlog, sprint, tableau de bord, validation) et 24 tests de composants avec React Testing Library.
-- **Playwright** : 11 parcours de bout en bout sur la vraie API (connexion, création d'une story, déplacement d'une carte à la souris et au clavier) et des vérifications d'accessibilité (axe-core en thème clair et sombre, largeur de 375 px, clavier).
+- **Vitest**: 111 tests, including 87 logic tests (session, relay to the API, backlog, sprint, dashboard, validation) and 24 component tests with React Testing Library.
+- **Playwright**: 11 end-to-end tests on the real API: user journeys (login, creating a story, moving a card with the mouse and the keyboard) and accessibility checks (axe-core in light and dark themes, 375 px width, keyboard).
 
-Le détail est dans [frontend/README.md](frontend/README.md#tests).
+Details are in [frontend/README.md](frontend/README.md#tests) (in French).
 
-### Intégration continue
+### Continuous integration
 
-Le workflow `.github/workflows/ci.yml` contient cinq jobs :
+The `.github/workflows/ci.yml` workflow has five jobs:
 
-| Job | Déclenchement | Rôle |
-|-----|---------------|------|
-| `tests` | push sur `master`, tag `v*`, pull request, lancement manuel | `mvn -B verify` avec cache Maven ; publie le rapport JaCoCo en artefact (`rapport-jacoco`) et le taux de couverture des lignes dans le résumé du run |
-| `frontend` | comme `tests` | dans `frontend/`, avec cache npm : `npm ci`, `npm run lint`, `npm run typecheck` (`next typegen` puis `tsc --noEmit`), `npm test` (Vitest), `npm run build` |
-| `image-frontend` | après `frontend` | construit l'image du frontend ; hors pull request, la pousse sur `ghcr.io/mariemektiri/agile-frontend:<sha du commit>` |
-| `image` | après `tests` | construit l'image Docker ; hors pull request, la pousse sur `ghcr.io/mariemektiri/agile-project:<sha du commit>` |
-| `deploy` | lancement manuel (`workflow_dispatch`) ou tag `v*` | crée un cluster kind éphémère dans le runner, y déploie `k8s/` avec les images du commit, attend que MySQL, l'API et le frontend soient prêts, puis appelle `/actuator/health` et `/login` |
+| Job | Trigger | Purpose |
+|-----|---------|---------|
+| `tests` | push to `master`, `v*` tag, pull request, manual run | `mvn -B verify` with a Maven cache; publishes the JaCoCo report as an artifact (`rapport-jacoco`) and the line coverage in the run summary |
+| `frontend` | same as `tests` | in `frontend/`, with an npm cache: `npm ci`, `npm run lint`, `npm run typecheck` (`next typegen` then `tsc --noEmit`), `npm test` (Vitest), `npm run build` |
+| `image-frontend` | after `frontend` | builds the frontend image; outside pull requests, pushes it to `ghcr.io/mariemektiri/agile-frontend:<commit sha>` |
+| `image` | after `tests` | builds the Docker image; outside pull requests, pushes it to `ghcr.io/mariemektiri/agile-project:<commit sha>` |
+| `deploy` | manual run (`workflow_dispatch`) or `v*` tag | creates a temporary kind cluster in the runner, deploys `k8s/` with the commit's images, waits until MySQL, the API and the frontend are ready, then calls `/actuator/health` and `/login` |
 
-Les jobs `frontend` et `image-frontend` n'ont pas encore tourné sur GitHub. Ce qui a été vérifié en local :
+The `deploy` job checks that the Kubernetes deployment works; it does not deploy to a permanent cluster. The Secret's passwords and JWT key are generated randomly on each run.
 
-- le workflow passe `actionlint`, shellcheck compris ;
-- les étapes du job `frontend` passent dans un conteneur `node:22` vierge, sans `node_modules` ni `.env.local` ;
-- l'image du frontend se construit.
+Workflow run on `master` after merging pull request #3 (the `deploy` job is skipped on a simple push, as expected):
 
-Le job `deploy` vérifie que le déploiement Kubernetes fonctionne ; il ne déploie pas sur un cluster permanent. Les mots de passe et la clé JWT du Secret y sont générés aléatoirement à chaque exécution.
+![GitHub Actions pipeline](docs/screenshots/github-actions.png)
 
-Run du workflow sur `master` après le merge de la pull request #3 (le job `deploy` est ignoré sur un simple push, comme prévu) :
+## Screenshots
 
-![Pipeline GitHub Actions](docs/screenshots/github-actions.png)
+Taken with Playwright in Chrome (1440 × 900 window, or 375 × 812 for the mobile version), on the application started with Docker Compose and the [demo data](#demo-data). The [frontend/scripts/captures.mjs](frontend/scripts/captures.mjs) script regenerates them.
 
-## Captures d'écran
+### Login
 
-Prises avec Playwright dans Chrome (fenêtre de 1440 × 900, ou 375 × 812 pour la version mobile), sur l'application lancée avec Docker Compose et les [données de démonstration](#données-de-démonstration). Le script [frontend/scripts/captures.mjs](frontend/scripts/captures.mjs) les régénère.
+![Login page](docs/screenshots/connexion.png)
 
-### Connexion
+### Project details
 
-![Page de connexion](docs/screenshots/connexion.png)
+The project's 3 epics with their user stories (status, MoSCoW, priority), then the stories without an epic.
 
-### Détail d'un projet
+![Project details](docs/screenshots/projet-detail.png)
 
-Les 3 epics du projet avec leurs user stories (statut, MoSCoW, priorité), puis les stories sans epic.
+### Creating a user story
 
-![Détail du projet](docs/screenshots/projet-detail.png)
+The title is required: the error appears under the field, without calling the API.
 
-### Création d'une user story
+![User story creation form](docs/screenshots/nouvelle-story.png)
 
-Le titre est obligatoire : l'erreur s'affiche sous le champ, sans appel à l'API.
+### Project backlog
 
-![Formulaire de création d'une user story](docs/screenshots/nouvelle-story.png)
+Product Owner's view: 16 stories in backlog order, with status, epic and MoSCoW priority.
 
-### Backlog
+![Project backlog](docs/screenshots/backlog.png)
 
-Vue de la Product Owner : 16 stories dans l'ordre du backlog, avec statut, epic et priorité MoSCoW.
+### Sprint board
 
-![Backlog du projet](docs/screenshots/backlog.png)
+Developer's view: the 13 tasks of sprint 3, 8 of them done.
 
-### Tableau du sprint
+![Current sprint board](docs/screenshots/tableau-sprint.png)
 
-Vue d'une développeuse : les 13 tâches du sprint 3, dont 8 terminées.
+### Sprint seen by the Scrum Master
 
-![Tableau du sprint en cours](docs/screenshots/tableau-sprint.png)
+Read-only board (the API only lets developers change task status), "Nouveau sprint" (new sprint) button, and assignment of the project's stories to the sprint.
 
-### Sprint vu par le Scrum Master
+![Sprint page seen by the Scrum Master](docs/screenshots/sprint-scrum-master.png)
 
-Tableau en lecture seule (l'API réserve le changement de statut des tâches aux développeurs), bouton « Nouveau sprint », et affectation des stories du projet au sprint.
+### Dashboard
 
-![Page du sprint vue par le Scrum Master](docs/screenshots/sprint-scrum-master.png)
+Scrum Master's view: sprint 3 has 6 stories, 3 of them done; 12 story points out of 26 remain.
 
-### Tableau de bord
+![Dashboard](docs/screenshots/tableau-de-bord.png)
 
-Vue du Scrum Master : le sprint 3 compte 6 stories, dont 3 terminées ; il reste 12 story points sur 26.
+### Burndown and its data
 
-![Tableau de bord](docs/screenshots/tableau-de-bord.png)
+The "Voir les données" (view data) table shows the values returned by `GET /api/sprints/{id}/burndown`; upcoming days have no actual remaining work yet.
 
-### Burndown et ses données
+![Burndown with its data table](docs/screenshots/burndown-donnees.png)
 
-Le tableau « Voir les données » reprend les valeurs renvoyées par `GET /api/sprints/{id}/burndown` ; les jours à venir n'ont pas encore de restant réel.
+### Mobile version
 
-![Burndown avec le tableau des données](docs/screenshots/burndown-donnees.png)
-
-### Version mobile
-
-Sur un écran de 375 px, la barre latérale devient un bandeau et les colonnes s'empilent.
+On a 375 px screen, the sidebar becomes a banner and the columns stack.
 
 <p>
-  <img src="docs/screenshots/mobile-sprint.png" alt="Tableau du sprint sur mobile" width="300">
+  <img src="docs/screenshots/mobile-sprint.png" alt="Sprint board on mobile" width="300">
   &nbsp;
-  <img src="docs/screenshots/mobile-tableau-de-bord.png" alt="Tableau de bord sur mobile" width="300">
+  <img src="docs/screenshots/mobile-tableau-de-bord.png" alt="Dashboard on mobile" width="300">
 </p>
 
-## Limites connues
+## Known limitations
 
-- `storyPoints` ne se renseigne qu'à la création d'une story : aucun endpoint ne permet encore de le modifier.
-- Le burndown ne connaît pas la date d'affectation d'une story au sprint (voir [Données antérieures à l'historique](#données-antérieures-à-lhistorique)).
+- `storyPoints` can only be set when a story is created: no endpoint allows changing it yet.
+- The burndown does not know when a story was assigned to the sprint (see [Data older than the history](#data-older-than-the-history)).
+- A task can be created already assigned (`developer` field of `POST /api/tasks`), even to a user without the `DEV` role: the assignment rules are only checked by `PUT /api/tasks/{taskId}/assign/{devId}`.
