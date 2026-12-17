@@ -275,8 +275,6 @@ Cette vérification est automatique et partielle : elle ne remplace pas un test 
 - L'API ne propose aucune modification du nom d'un projet, d'un epic, ni du titre, de la description ou des critères d'une user story. Seules la priorité, la MoSCoW et le statut d'une story sont modifiables.
 - L'ordre du backlog et la MoSCoW partagent le même champ `priority` de l'API. Choisir une MoSCoW fixe la priorité à 1, 2, 3 ou 4, ce qui peut déplacer la story dans l'ordre du backlog ou la mettre à égalité avec une autre. À égalité, la story la plus ancienne passe en premier.
 - Le rôle DEV n'a accès à aucun projet : l'API lui renvoie `403` sur les product backlogs, les epics et les user stories.
-- Un projet inexistant (`/projects/999`) affiche « Erreur HTTP 500 », parce que l'API répond `500` au lieu de `404`.
-- Le relais vérifie lui-même l'expiration du jeton. Un jeton altéré mais pas encore expiré est refusé par l'API : `401` avec la branche `fix/jwt-401`, `500` sans elle.
 - L'API ne permet ni de supprimer un sprint ni de retirer une user story d'un sprint.
 - Vélocité en nombre de stories seulement : le champ `storyPoints` n'est ni saisi ni utilisé par l'interface.
 - Le DEV voit les tâches de tous les développeurs, car `GET /api/tasks` les renvoie toutes ; le tableau prend le sprint en cours parmi elles.

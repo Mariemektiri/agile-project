@@ -14,9 +14,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 public class SecurityConfig {
 
     private final JwtFilter jwtFilter;
+    private final RestAuthenticationEntryPoint authenticationEntryPoint;
 
-    public SecurityConfig(JwtFilter jwtFilter) {
+    public SecurityConfig(JwtFilter jwtFilter, RestAuthenticationEntryPoint authenticationEntryPoint) {
         this.jwtFilter = jwtFilter;
+        this.authenticationEntryPoint = authenticationEntryPoint;
     }
 
     @Bean
@@ -32,6 +34,8 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
+                // Sans jeton : 401. Role insuffisant : 403 (comportement par defaut, inchange)
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
                 .authorizeHttpRequests(auth -> auth
 
                         // 🔓 SWAGGER
@@ -51,10 +55,8 @@ public class SecurityConfig {
                         // 🔓 AUTH
                         .requestMatchers("/api/auth/**").permitAll()
 
-                        // 👤 USERS (SCRUM MASTER uniquement)
-                        .requestMatchers(HttpMethod.GET, "/api/users/**")
-                        .hasRole("SCRUM_MASTER")
-                        .requestMatchers(HttpMethod.POST, "/api/users/**")
+                        // 👤 USERS (SCRUM MASTER uniquement, toutes methodes : suppression comprise)
+                        .requestMatchers("/api/users/**")
                         .hasRole("SCRUM_MASTER")
 
                         // 📦 PRODUCT BACKLOG

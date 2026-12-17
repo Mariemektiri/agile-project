@@ -11,6 +11,7 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(unique = true) // contrainte uk_user_username (migration V4)
     private String username;
     private String email;
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) // lu a l'inscription, jamais renvoye

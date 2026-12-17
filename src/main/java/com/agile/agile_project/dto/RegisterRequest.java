@@ -1,7 +1,12 @@
 package com.agile.agile_project.dto;
 
+import com.agile.agile_project.model.User;
 import com.agile.agile_project.model.enums.Role;
 
+/**
+ * Seuls champs acceptes a la creation d'un compte. L'entite User n'est pas lue directement :
+ * un "id" fourni par le client ferait ecraser le compte existant par JPA.
+ */
 public class RegisterRequest {
 
     private String username;
@@ -19,6 +24,11 @@ public class RegisterRequest {
         this.email = email;
         this.password = password;
         this.role = role;
+    }
+
+    /** Nouveau compte, toujours sans id : c'est la base qui l'attribue. */
+    public User toUser() {
+        return new User(null, username, email, password, role);
     }
 
     // ✅ Getters & Setters

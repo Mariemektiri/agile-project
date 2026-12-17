@@ -90,7 +90,7 @@ class UserStoryControllerIntegrationTest extends AbstractControllerIntegrationTe
 
     @Test
     void sansJetonLAccesEstRefuse() throws Exception {
-        mockMvc.perform(get("/api/user-stories")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/user-stories")).andExpect(status().isUnauthorized());
     }
 
     @Test

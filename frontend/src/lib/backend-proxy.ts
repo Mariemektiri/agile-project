@@ -15,8 +15,8 @@ function json(status: number, body: unknown): Response {
 
 /**
  * Relaie une requête du navigateur vers l'API en ajoutant le JWT du cookie.
- * Répond 401 lui-même si la session est absente ou expirée : l'API, elle,
- * répond 403 sans jeton et 500 avec un jeton expiré.
+ * Répond 401 lui-même si la session est absente ou expirée, sans appeler l'API
+ * (qui répondrait 401 aussi).
  */
 export async function forwardToApi(
   request: Request,

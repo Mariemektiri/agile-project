@@ -180,7 +180,8 @@ jobs:
           kubectl -n agile-project create secret generic agile-secrets \
             --from-literal=MYSQL_ROOT_PASSWORD="$(openssl rand -hex 16)" \
             --from-literal=DB_USERNAME=agile \
-            --from-literal=DB_PASSWORD="$(openssl rand -hex 16)"
+            --from-literal=DB_PASSWORD="$(openssl rand -hex 16)" \
+            --from-literal=JWT_SECRET="$(openssl rand -hex 32)"
 
       - name: Appliquer les manifestes avec les images du commit
         run: |

@@ -34,6 +34,8 @@ Une équipe Scrum y suit son travail, du product backlog jusqu'au burndown du sp
 - `storyPoints` est facultatif ; s'il est fourni, il doit être un entier strictement positif (réponse `400` `VALIDATION_ERROR`).
 - Une tâche ne peut être affectée qu'à un utilisateur de rôle `DEV` (réponse `400`).
 - Le mot de passe est chiffré (BCrypt) et n'apparaît jamais dans les réponses.
+- Un nom d'utilisateur est unique, sans tenir compte de la casse (réponse `409` `USERNAME_ALREADY_TAKEN`).
+- Sans jeton, ou avec un jeton expiré ou invalide, l'API répond `401` ; avec un rôle insuffisant, `403`.
 
 ## Fonctionnalités
 
@@ -141,7 +143,9 @@ Configuration, uniquement par variables d'environnement (aucune clé dans le dé
 
 Le **mode de secours** (désactivé par défaut) n'utilise pas de LLM : il découpe la description en phrases et transforme chacune en brouillon « En tant qu'utilisateur, je veux … », avec des critères d'acceptation « À définir par le Product Owner ». C'est une simple reformulation du texte fourni, qui demande encore plus de relecture.
 
-Avec Docker Compose, les variables `ANTHROPIC_API_KEY` et `STORY_GENERATION_FALLBACK_ENABLED` du poste sont transmises au conteneur :
+Avec Docker Compose, les variables `ANTHROPIC_API_KEY` et `STORY_GENERATION_FALLBACK_ENABLED` du poste (ou du fichier `.env`) sont transmises au conteneur. Sur Kubernetes, `ANTHROPIC_API_KEY` est lue dans le Secret `agile-secrets` ; si elle est absente, l'API démarre et la génération répond `503`.
+
+Exemple avec le mode de secours :
 
 ```bash
 STORY_GENERATION_FALLBACK_ENABLED=true docker compose up --build
@@ -154,7 +158,7 @@ STORY_GENERATION_FALLBACK_ENABLED=true docker compose up --build
 | API | Java 17, Spring Boot 4.0.1 (Web MVC, Data JPA, Security, Validation, Actuator) |
 | Interface web | Next.js 16.5 (App Router), React 19.3, TypeScript 5, Tailwind CSS 4.3, Recharts 3, dnd-kit, React Hook Form et zod, client typé openapi-fetch |
 | Base de données | MySQL 8.0, migrations Flyway |
-| Sécurité | JWT (jjwt 0.11.5), BCrypt |
+| Sécurité | JWT (jjwt 0.13.0), BCrypt |
 | Documentation d'API | springdoc-openapi 3.0.3 (Swagger UI) |
 | Génération de stories | SDK Java officiel d'Anthropic 3.16.0 |
 | Observabilité | Micrometer, Prometheus, Grafana (chart Helm `kube-prometheus-stack`) |
@@ -201,8 +205,11 @@ Deux patrons de conception sont utilisés :
 ### Avec Docker Compose
 
 ```bash
+cp .env.example .env      # une seule fois, puis renseigner JWT_SECRET (openssl rand -base64 48)
 docker compose up --build
 ```
+
+`JWT_SECRET` signe les jetons de connexion. Elle est obligatoire : sans elle, Docker Compose s'arrête avec un message explicite. Le fichier `.env` n'est pas versionné.
 
 Trois services démarrent :
 
@@ -247,9 +254,11 @@ Il faut un serveur MySQL. La connexion se configure par variables d'environnemen
 | `DB_URL` | `jdbc:mysql://localhost:3306/agile_db?createDatabaseIfNotExist=true` |
 | `DB_USERNAME` | `root` |
 | `DB_PASSWORD` | (vide) |
+| `JWT_SECRET` | aucune : obligatoire, 32 caractères minimum, sinon l'API refuse de démarrer |
 | `MANAGEMENT_PORT` | `8081` |
 
 ```bash
+export JWT_SECRET="$(openssl rand -base64 48)"
 ./mvnw spring-boot:run
 ```
 
@@ -271,8 +280,9 @@ Le schéma est créé par les migrations Flyway de `src/main/resources/db/migrat
 | V1 | schéma initial, identique à celui que Hibernate créait auparavant |
 | V2 | table `status_history` |
 | V3 | colonne `story_points` sur `user_story` |
+| V4 | nom d'utilisateur unique (`uk_user_username`) ; les doublons déjà présents sont renommés en `<nom>-doublon-<id>`, le compte le plus ancien garde son nom |
 
-Une base existante créée avant Flyway est marquée en V1 au premier démarrage (`baseline-on-migrate`), puis reçoit V2 et V3. Ce passage a été vérifié sur une copie de la base du cluster minikube.
+Une base existante créée avant Flyway est marquée en V1 au premier démarrage (`baseline-on-migrate`), puis reçoit les migrations suivantes. Le passage à V3 a été vérifié sur une copie de la base du cluster minikube.
 
 ### Premier appel
 
@@ -292,7 +302,7 @@ Les manifestes sont dans `k8s/` :
 |---------|---------|
 | `namespace.yaml` | namespace `agile-project` |
 | `configmap.yaml` | nom de la base, URL JDBC, et pour le frontend `API_URL` (`http://agile-api`) et `COOKIE_SECURE` (`false`) |
-| `secret.example.yaml` | modèle du Secret (mots de passe MySQL) ; le vrai `secret.yaml` n'est pas versionné |
+| `secret.example.yaml` | modèle du Secret (mots de passe MySQL, `JWT_SECRET`, et `ANTHROPIC_API_KEY` facultative) ; le vrai `secret.yaml` n'est pas versionné |
 | `mysql-statefulset.yaml` | StatefulSet MySQL 8.0 avec volume persistant de 1 Gi et Service headless `mysql` |
 | `api-deployment.yaml` | Deployment de l'API : initContainer qui attend MySQL, sondes readiness et liveness sur `/actuator/health`, requests et limits de ressources |
 | `api-service.yaml` | Service `agile-api` : port `80` (API) et `8081` (Actuator) |
@@ -318,6 +328,7 @@ minikube image load agile-project:1.0
 minikube image load agile-frontend:1.0
 
 # 3. Créer le Secret : copier le modèle puis remplacer les valeurs "a-remplacer"
+#    (JWT_SECRET : openssl rand -base64 48)
 cp k8s/secret.example.yaml k8s/secret.yaml
 
 # 4. Déployer
@@ -441,12 +452,13 @@ Docker doit être démarré : les tests d'intégration lancent une base MySQL 8.
 
 | Type | Classes | Ce qui est vérifié |
 |------|---------|--------------------|
-| Unitaires | `UserStoryServiceTest`, `MoscowStrategiesTest`, `StatusHistoryObserverTest`, `BurndownCalculatorTest` | règles du service avec des mocks, stratégies MoSCoW, enregistrement de l'historique, calcul du burndown à dates fixes (résultat vérifié à la main) |
+| Unitaires | `JwtUtilTest`, `UserStoryServiceTest`, `MoscowStrategiesTest`, `StatusHistoryObserverTest`, `BurndownCalculatorTest` | démarrage refusé sans clé JWT valide, règles du service avec des mocks, stratégies MoSCoW, enregistrement de l'historique, calcul du burndown à dates fixes (résultat vérifié à la main) |
 | Intégration services | `UserStoryServiceIntegrationTest`, `TaskServiceIntegrationTest`, `UserServiceIntegrationTest` | services sur MySQL : persistance, règles métier, chiffrement du mot de passe, erreurs « introuvable » |
-| Intégration contrôleurs | `AuthControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest`, `BurndownIntegrationTest`, `OpenApiDocIntegrationTest` | requêtes HTTP avec un vrai JWT : inscription et login, droits par rôle, codes HTTP (400, 401, 403, 404), absence du mot de passe dans les réponses, validation des story points, historique des statuts et burndown avec une horloge fixe, contrat `/v3/api-docs` utilisé par le frontend |
+| Migration et déploiement | `UsernameUniqueMigrationTest`, `DeploymentSecretsTest` | V4 sur une base contenant des doublons ; clés lues dans le Secret Kubernetes et exigées par Docker Compose, aucune valeur réelle dans les modèles |
+| Intégration contrôleurs | `AuthControllerIntegrationTest`, `JwtFilterIntegrationTest`, `NotFoundIntegrationTest`, `UserControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest`, `BurndownIntegrationTest`, `OpenApiDocIntegrationTest` | requêtes HTTP avec un vrai JWT : inscription et login, droits par rôle, codes HTTP (400, 401, 403, 404, 409), absence du mot de passe dans les réponses, validation des story points, historique des statuts et burndown avec une horloge fixe, contrat `/v3/api-docs` utilisé par le frontend |
 | Génération de stories | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `UserStoryGenerationControllerIntegrationTest` | validation, mode de secours, requête envoyée et lecture de la réponse (faux serveur HTTP local), refus, réponse tronquée, erreur d'API, droits et codes HTTP, rien d'enregistré |
 
-Dernière exécution (`./mvnw verify`) : 73 tests, 0 échec ; couverture JaCoCo de 68,5 % des lignes (608/888) et 78,1 % des branches (100/128).
+Dernière exécution (`./mvnw verify`) : 99 tests, 0 échec ; couverture JaCoCo de 73,6 % des lignes (694/943) et 80,4 % des branches (111/138).
 
 ### Interface web
 
@@ -479,7 +491,7 @@ Les jobs `frontend` et `image-frontend` n'ont pas encore tourné sur GitHub. Ce 
 - les étapes du job `frontend` passent dans un conteneur `node:22` vierge, sans `node_modules` ni `.env.local` ;
 - l'image du frontend se construit.
 
-Le job `deploy` vérifie que le déploiement Kubernetes fonctionne ; il ne déploie pas sur un cluster permanent. Les mots de passe du Secret y sont générés aléatoirement à chaque exécution.
+Le job `deploy` vérifie que le déploiement Kubernetes fonctionne ; il ne déploie pas sur un cluster permanent. Les mots de passe et la clé JWT du Secret y sont générés aléatoirement à chaque exécution.
 
 Run du workflow sur `master` après le merge de la pull request #3 (le job `deploy` est ignoré sur un simple push, comme prévu) :
 
@@ -547,10 +559,5 @@ Sur un écran de 375 px, la barre latérale devient un bandeau et les colonnes s
 
 ## Limites connues
 
-- Les exceptions « introuvable » des tâches, epics et backlogs ne sont pas encore gérées : elles renvoient `500` au lieu de `404` (les sprints renvoient `404`).
-- Le nom d'utilisateur n'est pas unique en base : une deuxième inscription avec le même nom est acceptée, puis le login de cet utilisateur échoue.
-- Un jeton JWT expiré ou invalide provoque une réponse `500` au lieu de `401` (`JwtFilter` ne capture pas l'exception).
-- La clé de signature des JWT est écrite dans le code (`JwtUtil`) au lieu d'être fournie par l'environnement.
 - `storyPoints` ne se renseigne qu'à la création d'une story : aucun endpoint ne permet encore de le modifier.
 - Le burndown ne connaît pas la date d'affectation d'une story au sprint (voir [Données antérieures à l'historique](#données-antérieures-à-lhistorique)).
-- Les manifestes Kubernetes ne transmettent pas encore `ANTHROPIC_API_KEY` à l'API : sur le cluster, la génération répond `503` (ou utilise le mode de secours s'il est activé).

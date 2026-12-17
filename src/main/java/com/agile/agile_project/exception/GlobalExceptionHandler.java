@@ -45,6 +45,61 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(TaskNotFoundException.class)
+    public ResponseEntity<?> handleTaskNotFound(TaskNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "error", "TASK_NOT_FOUND",
+                        "message", ex.getMessage()
+                )
+        );
+    }
+
+    @ExceptionHandler(EpicNotFoundException.class)
+    public ResponseEntity<?> handleEpicNotFound(EpicNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "error", "EPIC_NOT_FOUND",
+                        "message", ex.getMessage()
+                )
+        );
+    }
+
+    @ExceptionHandler(ProductBacklogNotFoundException.class)
+    public ResponseEntity<?> handleProductBacklogNotFound(ProductBacklogNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "error", "PRODUCT_BACKLOG_NOT_FOUND",
+                        "message", ex.getMessage()
+                )
+        );
+    }
+
+    @ExceptionHandler(SprintBacklogNotFoundException.class)
+    public ResponseEntity<?> handleSprintBacklogNotFound(SprintBacklogNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "error", "SPRINT_BACKLOG_NOT_FOUND",
+                        "message", ex.getMessage()
+                )
+        );
+    }
+
+    @ExceptionHandler(UsernameAlreadyTakenException.class)
+    public ResponseEntity<?> handleUsernameAlreadyTaken(UsernameAlreadyTakenException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "error", "USERNAME_ALREADY_TAKEN",
+                        "message", ex.getMessage()
+                )
+        );
+    }
+
     @ExceptionHandler(BusinessRuleException.class)
     public ResponseEntity<?> handleBusinessRule(BusinessRuleException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(

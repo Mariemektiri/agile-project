@@ -184,7 +184,7 @@ class BurndownIntegrationTest extends AbstractControllerIntegrationTest {
                     .andExpect(status().isOk());
         }
         mockMvc.perform(get("/api/sprints/{id}/burndown", sprintId))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
