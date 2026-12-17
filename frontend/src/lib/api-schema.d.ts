@@ -544,6 +544,13 @@ export interface components {
              */
             ideal?: number;
         };
+        RegisterRequest: {
+            username?: string;
+            email?: string;
+            password?: string;
+            /** @enum {string} */
+            role?: "PO" | "SCRUM_MASTER" | "DEV";
+        };
     };
     responses: never;
     parameters: never;
@@ -727,7 +734,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["User"];
+                "application/json": components["schemas"]["RegisterRequest"];
             };
         };
         responses: {
@@ -1039,7 +1046,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["User"];
+                "application/json": components["schemas"]["RegisterRequest"];
             };
         };
         responses: {

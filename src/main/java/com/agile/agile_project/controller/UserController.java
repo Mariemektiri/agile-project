@@ -1,5 +1,6 @@
 package com.agile.agile_project.controller;
 
+import com.agile.agile_project.dto.RegisterRequest;
 import com.agile.agile_project.model.User;
 import com.agile.agile_project.service.UserService;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,8 +18,8 @@ public class UserController {
     }
 
     @PostMapping
-    public User create(@RequestBody User user) {
-        return userService.save(user);
+    public User create(@RequestBody RegisterRequest request) {
+        return userService.save(request.toUser());
     }
 
     @PreAuthorize("hasAnyRole('PO','SCRUM_MASTER')")

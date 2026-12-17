@@ -52,6 +52,18 @@ spec:
                 secretKeyRef:
                   name: agile-secrets
                   key: DB_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: agile-secrets
+                  key: JWT_SECRET
+            # Facultative : sans cette cle, l'API demarre et la generation repond 503
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agile-secrets
+                  key: ANTHROPIC_API_KEY
+                  optional: true
           resources:
             requests:
               cpu: 250m

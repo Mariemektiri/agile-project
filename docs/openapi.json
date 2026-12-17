@@ -301,7 +301,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/User"
+                "$ref": "#/components/schemas/RegisterRequest"
               }
             }
           },
@@ -667,7 +667,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/User"
+                "$ref": "#/components/schemas/RegisterRequest"
               }
             }
           },
@@ -1401,6 +1401,28 @@
             "format": "double",
             "description": "Ligne idéale : décroissance linéaire du total (premier jour) à 0 (dernier jour), arrondie à 2 décimales",
             "example": 8.25
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "PO",
+              "SCRUM_MASTER",
+              "DEV"
+            ]
           }
         }
       }
