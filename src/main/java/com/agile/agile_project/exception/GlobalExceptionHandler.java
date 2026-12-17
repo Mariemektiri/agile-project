@@ -122,6 +122,18 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(com.agile.agile_project.generation.GenerationQuotaExceededException.class)
+    public ResponseEntity<?> handleGenerationQuota(
+            com.agile.agile_project.generation.GenerationQuotaExceededException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "error", "GENERATION_QUOTA_EXCEEDED",
+                        "message", ex.getMessage()
+                )
+        );
+    }
+
     @ExceptionHandler(com.agile.agile_project.generation.GenerationUnavailableException.class)
     public ResponseEntity<?> handleGenerationUnavailable(
             com.agile.agile_project.generation.GenerationUnavailableException ex) {
@@ -129,6 +141,17 @@ public class GlobalExceptionHandler {
                 Map.of(
                         "timestamp", LocalDateTime.now(),
                         "error", "GENERATION_UNAVAILABLE",
+                        "message", ex.getMessage()
+                )
+        );
+    }
+
+    @ExceptionHandler(com.agile.agile_project.demo.DemoModeException.class)
+    public ResponseEntity<?> handleDemoMode(com.agile.agile_project.demo.DemoModeException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "error", "DEMO_MODE",
                         "message", ex.getMessage()
                 )
         );

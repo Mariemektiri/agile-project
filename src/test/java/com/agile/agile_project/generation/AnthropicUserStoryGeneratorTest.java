@@ -10,6 +10,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,6 +26,7 @@ class AnthropicUserStoryGeneratorTest {
     private final AtomicReference<String> corpsRecu = new AtomicReference<>();
     private final AtomicReference<String> cleRecue = new AtomicReference<>();
     private final AtomicReference<String> betaRecu = new AtomicReference<>();
+    private final AtomicInteger appels = new AtomicInteger();
     private volatile int statut = 200;
     private volatile String reponse = "";
 
@@ -32,6 +34,7 @@ class AnthropicUserStoryGeneratorTest {
     void demarrerLeFauxServeur() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/messages", exchange -> {
+            appels.incrementAndGet();
             corpsRecu.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             cleRecue.set(exchange.getRequestHeaders().getFirst("Authorization"));
             betaRecu.set(exchange.getRequestHeaders().getFirst("anthropic-beta"));
@@ -51,8 +54,12 @@ class AnthropicUserStoryGeneratorTest {
     }
 
     private AnthropicUserStoryGenerator generateur() {
+        return generateur("claude-opus-5-5");
+    }
+
+    private AnthropicUserStoryGenerator generateur(String modele) {
         return new AnthropicUserStoryGenerator("cle-de-test",
-                "http://127.0.0.1:" + server.getAddress().getPort(), "claude-opus-5-5", 10);
+                "http://127.0.0.1:" + server.getAddress().getPort(), modele, 10);
     }
 
     private static String message(String stopReason, String texte) {
@@ -89,6 +96,26 @@ class AnthropicUserStoryGeneratorTest {
                 .contains("\"fallbacks\":\"default\"")
                 .contains("\"output_config\"")
                 .contains("<description>\\nLes membres doivent pouvoir se connecter\\n</description>");
+    }
+
+    @Test
+    void haikuEstAppeleSansModeleDeRepli() {
+        reponse = message("end_turn", "{\"stories\":[]}");
+
+        generateur("claude-haiku-5-5").generate("texte");
+
+        assertThat(corpsRecu.get()).contains("\"model\":\"claude-haiku-5-5\"").doesNotContain("fallbacks");
+        assertThat(String.valueOf(betaRecu.get())).doesNotContain("server-side-fallback");
+    }
+
+    @Test
+    void uneErreurTemporaireNEstPasRejouee() {
+        statut = 529;
+        reponse = """
+                {"type":"error","error":{"type":"overloaded_error","message":"surcharge"}}""";
+
+        assertThatThrownBy(() -> generateur().generate("texte")).isInstanceOf(GenerationUnavailableException.class);
+        assertThat(appels).hasValue(1);
     }
 
     @Test

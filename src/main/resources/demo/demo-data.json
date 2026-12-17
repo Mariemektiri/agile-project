@@ -1,0 +1,386 @@
+{
+  "project": "Réservation de salles de réunion",
+  "password": "Demo#2026",
+  "accounts": [
+    {
+      "username": "camille.po",
+      "role": "PO"
+    },
+    {
+      "username": "julien.sm",
+      "role": "SCRUM_MASTER"
+    },
+    {
+      "username": "sarah.dev",
+      "role": "DEV"
+    }
+  ],
+  "sprints": [
+    {
+      "key": "S1",
+      "name": "Sprint 1 – Comptes",
+      "startDay": -34,
+      "endDay": -21
+    },
+    {
+      "key": "S2",
+      "name": "Sprint 2 – Catalogue des salles",
+      "startDay": -20,
+      "endDay": -7
+    },
+    {
+      "key": "S3",
+      "name": "Sprint 3 – Réservation",
+      "startDay": -6,
+      "endDay": 7
+    }
+  ],
+  "epics": [
+    {
+      "key": "COMPTES",
+      "title": "Comptes et accès",
+      "description": "Inscription, connexion et gestion du mot de passe."
+    },
+    {
+      "key": "RESA",
+      "title": "Réservation",
+      "description": "Recherche de salles, réservation et annulation."
+    },
+    {
+      "key": "NOTIF",
+      "title": "Notifications",
+      "description": "E-mails de confirmation et rappels."
+    }
+  ],
+  "stories": [
+    {
+      "title": "Créer un compte avec une adresse e-mail",
+      "criteria": "Un e-mail de validation est envoyé ; un compte non validé ne peut pas réserver.",
+      "epic": "COMPTES",
+      "points": 3,
+      "moscow": "MUST",
+      "sprint": "S1",
+      "status": "DONE",
+      "startedDay": -33,
+      "doneDay": -30,
+      "tasks": [
+        {
+          "title": "Formulaire d'inscription",
+          "status": "DONE",
+          "assigned": true
+        },
+        {
+          "title": "Envoi de l'e-mail de validation",
+          "status": "DONE",
+          "assigned": true
+        }
+      ]
+    },
+    {
+      "title": "Se connecter et se déconnecter",
+      "criteria": "Après 5 échecs, la connexion est bloquée 10 minutes.",
+      "epic": "COMPTES",
+      "points": 2,
+      "moscow": "MUST",
+      "sprint": "S1",
+      "status": "DONE",
+      "startedDay": -30,
+      "doneDay": -27,
+      "tasks": [
+        {
+          "title": "Page de connexion",
+          "status": "DONE",
+          "assigned": true
+        },
+        {
+          "title": "Expiration de la session",
+          "status": "DONE",
+          "assigned": true
+        }
+      ]
+    },
+    {
+      "title": "Réinitialiser son mot de passe",
+      "criteria": "Le lien reçu par e-mail expire au bout d'une heure.",
+      "epic": "COMPTES",
+      "points": 3,
+      "moscow": "SHOULD",
+      "sprint": "S1",
+      "status": "DONE",
+      "startedDay": -27,
+      "doneDay": -23,
+      "tasks": [
+        {
+          "title": "Lien de réinitialisation",
+          "status": "DONE",
+          "assigned": true
+        },
+        {
+          "title": "Formulaire du nouveau mot de passe",
+          "status": "DONE",
+          "assigned": true
+        }
+      ]
+    },
+    {
+      "title": "Consulter la liste des salles disponibles",
+      "criteria": "La liste affiche le nom, la capacité et l'étage de chaque salle.",
+      "epic": "RESA",
+      "points": 5,
+      "moscow": "MUST",
+      "sprint": "S2",
+      "status": "DONE",
+      "startedDay": -19,
+      "doneDay": -15,
+      "tasks": [
+        {
+          "title": "Endpoint de liste des salles",
+          "status": "DONE",
+          "assigned": true
+        },
+        {
+          "title": "Page liste des salles",
+          "status": "DONE",
+          "assigned": true
+        },
+        {
+          "title": "Pagination",
+          "status": "DONE",
+          "assigned": true
+        }
+      ]
+    },
+    {
+      "title": "Filtrer les salles par capacité et équipement",
+      "criteria": "Les filtres se combinent ; un filtre sans résultat affiche un message clair.",
+      "epic": "RESA",
+      "points": 3,
+      "moscow": "SHOULD",
+      "sprint": "S2",
+      "status": "DONE",
+      "startedDay": -15,
+      "doneDay": -10,
+      "tasks": [
+        {
+          "title": "Filtres côté API",
+          "status": "DONE",
+          "assigned": true
+        },
+        {
+          "title": "Barre de filtres",
+          "status": "DONE",
+          "assigned": true
+        }
+      ]
+    },
+    {
+      "title": "Afficher le plan d'accès d'une salle",
+      "criteria": "Le plan indique l'étage et le chemin depuis l'accueil.",
+      "epic": "RESA",
+      "points": 2,
+      "moscow": "COULD",
+      "sprint": "S2",
+      "status": "TODO",
+      "startedDay": null,
+      "doneDay": null,
+      "tasks": [
+        {
+          "title": "Intégrer les plans des étages",
+          "status": "TODO",
+          "assigned": true
+        }
+      ]
+    },
+    {
+      "title": "Réserver une salle sur un créneau",
+      "criteria": "Un créneau déjà pris ne peut pas être réservé ; la réservation apparaît aussitôt dans le planning.",
+      "epic": "RESA",
+      "points": 8,
+      "moscow": "MUST",
+      "sprint": "S3",
+      "status": "DONE",
+      "startedDay": -6,
+      "doneDay": -4,
+      "tasks": [
+        {
+          "title": "Modèle de réservation",
+          "status": "DONE",
+          "assigned": true
+        },
+        {
+          "title": "Choix du créneau",
+          "status": "DONE",
+          "assigned": true
+        },
+        {
+          "title": "Contrôle des chevauchements",
+          "status": "DONE",
+          "assigned": true
+        }
+      ]
+    },
+    {
+      "title": "Recevoir un e-mail de confirmation",
+      "criteria": "L'e-mail rappelle la salle, la date et le créneau.",
+      "epic": "NOTIF",
+      "points": 3,
+      "moscow": "SHOULD",
+      "sprint": "S3",
+      "status": "DONE",
+      "startedDay": -4,
+      "doneDay": -2,
+      "tasks": [
+        {
+          "title": "Modèle d'e-mail",
+          "status": "DONE",
+          "assigned": true
+        },
+        {
+          "title": "Envoi après réservation",
+          "status": "DONE",
+          "assigned": true
+        }
+      ]
+    },
+    {
+      "title": "Annuler une réservation",
+      "criteria": "L'annulation libère le créneau ; elle est impossible une fois le créneau commencé.",
+      "epic": "RESA",
+      "points": 3,
+      "moscow": "MUST",
+      "sprint": "S3",
+      "status": "DONE",
+      "startedDay": -3,
+      "doneDay": -1,
+      "tasks": [
+        {
+          "title": "Endpoint d'annulation",
+          "status": "DONE",
+          "assigned": true
+        },
+        {
+          "title": "Bouton Annuler",
+          "status": "DONE",
+          "assigned": true
+        }
+      ]
+    },
+    {
+      "title": "Voir mes réservations à venir",
+      "criteria": "Les réservations sont triées par date ; les réservations passées n'apparaissent pas.",
+      "epic": "RESA",
+      "points": 5,
+      "moscow": "MUST",
+      "sprint": "S3",
+      "status": "IN_PROGRESS",
+      "startedDay": -1,
+      "doneDay": null,
+      "tasks": [
+        {
+          "title": "Endpoint « mes réservations »",
+          "status": "DONE",
+          "assigned": true
+        },
+        {
+          "title": "Page Mes réservations",
+          "status": "IN_PROGRESS",
+          "assigned": true
+        },
+        {
+          "title": "Tri et regroupement par jour",
+          "status": "TODO",
+          "assigned": true
+        }
+      ]
+    },
+    {
+      "title": "Être prévenu d'un conflit de créneau",
+      "criteria": "Un message explique le conflit et propose les créneaux libres les plus proches.",
+      "epic": "NOTIF",
+      "points": 5,
+      "moscow": "SHOULD",
+      "sprint": "S3",
+      "status": "IN_PROGRESS",
+      "startedDay": 0,
+      "doneDay": null,
+      "tasks": [
+        {
+          "title": "Détection du conflit",
+          "status": "IN_PROGRESS",
+          "assigned": true
+        },
+        {
+          "title": "Suggestion de créneaux libres",
+          "status": "TODO",
+          "assigned": false
+        }
+      ]
+    },
+    {
+      "title": "Exporter mes réservations au format iCal",
+      "criteria": "Le fichier s'importe dans un agenda standard.",
+      "epic": "RESA",
+      "points": 2,
+      "moscow": "COULD",
+      "sprint": "S3",
+      "status": "TODO",
+      "startedDay": null,
+      "doneDay": null,
+      "tasks": [
+        {
+          "title": "Génération du fichier .ics",
+          "status": "TODO",
+          "assigned": false
+        }
+      ]
+    },
+    {
+      "title": "Réserver une salle de façon récurrente",
+      "criteria": "Une réservation peut se répéter chaque semaine jusqu'à une date de fin.",
+      "epic": "RESA",
+      "points": 5,
+      "moscow": "SHOULD",
+      "sprint": null,
+      "status": "TODO",
+      "startedDay": null,
+      "doneDay": null,
+      "tasks": []
+    },
+    {
+      "title": "Recevoir un rappel la veille d'une réservation",
+      "criteria": "Le rappel est envoyé à 18 h la veille ; il peut être désactivé.",
+      "epic": "NOTIF",
+      "points": 3,
+      "moscow": "COULD",
+      "sprint": null,
+      "status": "TODO",
+      "startedDay": null,
+      "doneDay": null,
+      "tasks": []
+    },
+    {
+      "title": "Se connecter avec le compte de l'entreprise",
+      "criteria": "La connexion unique crée le compte au premier accès.",
+      "epic": "COMPTES",
+      "points": 5,
+      "moscow": "COULD",
+      "sprint": null,
+      "status": "TODO",
+      "startedDay": null,
+      "doneDay": null,
+      "tasks": []
+    },
+    {
+      "title": "Tableau d'occupation des salles pour l'administrateur",
+      "criteria": "Taux d'occupation par salle et par semaine.",
+      "epic": null,
+      "points": 8,
+      "moscow": "WONT",
+      "sprint": null,
+      "status": "TODO",
+      "startedDay": null,
+      "doneDay": null,
+      "tasks": []
+    }
+  ]
+}

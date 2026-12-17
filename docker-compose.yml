@@ -28,6 +28,11 @@ services:
       # Generation de user stories : cle lue depuis l'environnement du poste, jamais ecrite ici
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       STORY_GENERATION_FALLBACK_ENABLED: ${STORY_GENERATION_FALLBACK_ENABLED:-false}
+      STORY_GENERATION_MODEL: ${STORY_GENERATION_MODEL:-claude-opus-5-5}
+      STORY_GENERATION_DAILY_LIMIT_PER_USER: ${STORY_GENERATION_DAILY_LIMIT_PER_USER:-3}
+      STORY_GENERATION_DAILY_LIMIT_TOTAL: ${STORY_GENERATION_DAILY_LIMIT_TOTAL:-30}
+      # Mode demo : remplace toute la base par des donnees fictives, chaque nuit
+      DEMO_MODE: ${DEMO_MODE:-false}
     ports:
       - "8080:8080"
       - "8081:8081"
@@ -39,6 +44,7 @@ services:
     environment:
       # Appels serveur vers l'API par le reseau compose ; le navigateur ne parle qu'au frontend
       API_URL: http://app:8080
+      DEMO_MODE: ${DEMO_MODE:-false}
     ports:
       - "3000:3000"
     healthcheck:

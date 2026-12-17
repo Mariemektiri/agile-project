@@ -51,6 +51,8 @@ public class AnthropicUserStoryGenerator implements UserStoryGenerator {
                         .apiKey(apiKey)
                         .baseUrl(baseUrl)
                         .timeout(Duration.ofSeconds(timeoutSeconds))
+                        // Une reservation de quota = un seul appel, donc au plus une facturation
+                        .maxRetries(0)
                         .build();
     }
 
@@ -70,14 +72,17 @@ public class AnthropicUserStoryGenerator implements UserStoryGenerator {
             throw new GenerationUnavailableException("Generation non configuree : ANTHROPIC_API_KEY absente");
         }
 
-        StructuredMessageCreateParams<GeneratedUserStories> params = MessageCreateParams.builder()
+        MessageCreateParams.Builder requete = MessageCreateParams.builder()
                 .model(model)
                 .maxTokens(16000L)
                 .system(SYSTEM_PROMPT)
-                .addUserMessage("<description>\n" + description + "\n</description>")
-                // En cas de refus par le modele, l'API reessaie elle-meme sur un modele de repli
-                .fallbacksDefault()
-                .addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
+                .addUserMessage("<description>\n" + description + "\n</description>");
+        if (!model.startsWith("claude-haiku")) {
+            // En cas de refus par le modele, l'API reessaie elle-meme sur un modele de repli.
+            // Les modeles Haiku n'ont pas de repli cote serveur.
+            requete.fallbacksDefault().addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01);
+        }
+        StructuredMessageCreateParams<GeneratedUserStories> params = requete
                 .outputConfig(GeneratedUserStories.class, BetaOutputConfig.Effort.MEDIUM)
                 .build();
 
