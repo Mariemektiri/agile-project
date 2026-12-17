@@ -283,6 +283,7 @@ The schema is created by the Flyway migrations in `src/main/resources/db/migrati
 | V2 | `status_history` table |
 | V3 | `story_points` column on `user_story` |
 | V4 | unique username (`uk_user_username`); existing duplicates are renamed to `<name>-doublon-<id>`, and the oldest account keeps its name |
+| V5 | `demo_state` table: date of the last demo data reset, unused outside [demo mode](docs/deployment.md) |
 
 An existing database created before Flyway is marked as V1 on the first startup (`baseline-on-migrate`), then receives the following migrations. The upgrade to V3 was checked on a copy of the minikube cluster's database.
 
@@ -458,9 +459,10 @@ Docker must be running: the integration tests start a disposable MySQL 8.0 datab
 | Service integration | `UserStoryServiceIntegrationTest`, `TaskServiceIntegrationTest`, `UserServiceIntegrationTest` | services on MySQL: persistence, business rules, password hashing, "not found" errors |
 | Migration and deployment | `UsernameUniqueMigrationTest`, `DeploymentSecretsTest` | V4 on a database containing duplicates; keys read from the Kubernetes Secret, `JWT_SECRET` required by Docker Compose, no real value in the templates |
 | Controller integration | `AuthControllerIntegrationTest`, `JwtFilterIntegrationTest`, `NotFoundIntegrationTest`, `CreationIntegrationTest`, `UserControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest`, `BurndownIntegrationTest`, `OpenApiDocIntegrationTest`, `ProductionProfileIntegrationTest` | HTTP requests with a real JWT: registration and login, role permissions, HTTP codes (400, 401, 403, 404, 409), no password in responses, creation never overwriting an existing item, story point validation, status history and burndown with a fixed clock, `/v3/api-docs` contract used by the frontend |
+| Demo mode | `DemoModeIntegrationTest` | demo accounts and data, burndown of the current sprint, nightly reset with an adjustable clock, accounts and deletions protected, refusal of a database that already contains data |
 | Story generation | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `UserStoryGenerationControllerIntegrationTest` | validation, fallback mode, request sent and response parsing (fake local HTTP server), refusal, truncated response, API error, permissions and HTTP codes, nothing saved |
 
-Last run (`./mvnw verify`): 112 tests, 0 failures; JaCoCo coverage of 77.0% of lines (733/952) and 81.9% of branches (113/138).
+Last run (`./mvnw verify`): 119 tests, 0 failures; JaCoCo coverage of 80.7% of lines (874/1083) and 84.3% of branches (145/172).
 
 ### Web interface tests
 
@@ -470,7 +472,7 @@ npm run lint && npm run typecheck && npm test   # ESLint, type checking, Vitest
 npm run test:e2e                                # Playwright, with the API running at API_URL
 ```
 
-- **Vitest**: 116 tests, including 90 logic tests (session, relay to the API, backlog, sprint, dashboard, validation) and 26 component tests with React Testing Library.
+- **Vitest**: 121 tests, including 90 logic tests (session, relay to the API, backlog, sprint, dashboard, validation) and 31 component tests with React Testing Library.
 - **Playwright**: 11 end-to-end tests on the real API: user journeys (login, creating a story, moving a card with the mouse and the keyboard) and accessibility checks (axe-core in light and dark themes, 375 px width, keyboard).
 
 Details are in [frontend/README.md](frontend/README.md#tests) (in French).

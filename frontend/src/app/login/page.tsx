@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { isDemoMode } from "@/lib/demo";
 import { ApiStatus } from "./api-status";
 import { LoginForm } from "./login-form";
 
@@ -9,7 +10,7 @@ export const maxDuration = 60;
 
 async function LoginFormWithParams({ searchParams }: PageProps<"/login">) {
   const { expired } = await searchParams;
-  return <LoginForm expired={expired === "1"} />;
+  return <LoginForm expired={expired === "1"} demo={isDemoMode()} />;
 }
 
 export default function LoginPage(props: PageProps<"/login">) {

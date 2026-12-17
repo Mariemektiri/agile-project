@@ -134,6 +134,17 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(com.agile.agile_project.demo.DemoModeException.class)
+    public ResponseEntity<?> handleDemoMode(com.agile.agile_project.demo.DemoModeException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "error", "DEMO_MODE",
+                        "message", ex.getMessage()
+                )
+        );
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<?> handleValidation(MethodArgumentNotValidException ex) {
         String message = ex.getBindingResult().getFieldErrors().stream()
