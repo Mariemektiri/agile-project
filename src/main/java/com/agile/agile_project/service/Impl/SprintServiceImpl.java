@@ -21,6 +21,7 @@ public class SprintServiceImpl implements SprintService {
 
     @Override
     public Sprint save(Sprint sprint) {
+        sprint.setId(null); // creation : un id fourni par le client ecraserait un element existant
         return sprintRepository.save(sprint);
     }
 

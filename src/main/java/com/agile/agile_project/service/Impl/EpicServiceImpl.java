@@ -19,6 +19,7 @@ public class EpicServiceImpl implements EpicService {
 
     @Override
     public Epic save(Epic epic) {
+        epic.setId(null); // creation : un id fourni par le client ecraserait un element existant
         return epicRepository.save(epic);
     }
 

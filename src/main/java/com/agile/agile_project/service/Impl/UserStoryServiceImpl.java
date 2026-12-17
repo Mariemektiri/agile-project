@@ -56,11 +56,18 @@ public class UserStoryServiceImpl implements UserStoryService {
 
     @Override
     public UserStory save(UserStory us) {
-        boolean creation = us.getId() == null;
+        // Une nouvelle story n'a pas encore de tache : meme regle que dans changeStatus
+        if (us.getStatus() == UserStoryStatus.DONE) {
+            throw new BusinessRuleException(
+                    "Impossible de passer à DONE sans tâches"
+            );
+        }
+
+        us.setId(null); // creation : un id fourni par le client ecraserait un element existant
         UserStory saved = repository.save(us);
 
         // Une story creee avec un statut ouvre son historique
-        if (creation && saved.getStatus() != null) {
+        if (saved.getStatus() != null) {
             publishStatusChange(saved.getId(), null, saved.getStatus());
         }
         return saved;

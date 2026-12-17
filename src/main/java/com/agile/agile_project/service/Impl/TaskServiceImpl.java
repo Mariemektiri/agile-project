@@ -29,6 +29,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public Task save(Task task) {
+        task.setId(null); // creation : un id fourni par le client ecraserait un element existant
         return repository.save(task);
     }
 
