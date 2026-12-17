@@ -79,6 +79,22 @@ class CreationIntegrationTest extends AbstractControllerIntegrationTest {
     }
 
     @Test
+    void uneTacheNePeutPasEtreCreeeDejaAffectee() throws Exception {
+        bearer("po", Role.PO);
+        String dev = bearer("dev", Role.DEV);
+
+        // Ni a un non-developpeur, ni a un developpeur : l'affectation revient au Scrum Master
+        for (String username : List.of("po", "dev")) {
+            Long id = jdbcTemplate.queryForObject("SELECT id FROM `user` WHERE username = ?", Long.class, username);
+            creer("/api/tasks", dev, "{\"title\":\"Coder\",\"developer\":{\"id\":%d}}".formatted(id))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("BUSINESS_RULE_VIOLATION"));
+        }
+
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM task", Integer.class)).isZero();
+    }
+
+    @Test
     void uneStoryNePeutPasEtreCreeeDirectementDone() throws Exception {
         creer("/api/user-stories", bearer("po", Role.PO), "{\"title\":\"Trop vite\",\"status\":\"DONE\"}")
                 .andExpect(status().isBadRequest())

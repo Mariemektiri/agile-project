@@ -29,6 +29,13 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public Task save(Task task) {
+        // L'affectation est reservee au Scrum Master et verifie le role : voir assignToDeveloper
+        if (task.getDeveloper() != null) {
+            throw new BusinessRuleException(
+                    "Une tâche se crée sans développeur : le Scrum Master l'affecte ensuite"
+            );
+        }
+
         task.setId(null); // creation : un id fourni par le client ecraserait un element existant
         return repository.save(task);
     }

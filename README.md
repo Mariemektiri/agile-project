@@ -34,7 +34,7 @@ A Scrum team tracks its work here, from the product backlog to the sprint burndo
 
 - A user story cannot move to `DONE`, or be created as `DONE`, if it has no tasks (`400` response).
 - `storyPoints` is optional; if provided, it must be a strictly positive integer (`400` `VALIDATION_ERROR` response).
-- A task can only be assigned to a user with the `DEV` role (`400` response).
+- A task is created unassigned; the Scrum Master then assigns it, only to a user with the `DEV` role (`400` response otherwise).
 - Passwords are hashed (BCrypt) and never appear in responses.
 - Usernames are unique, ignoring case (`409` `USERNAME_ALREADY_TAKEN` response).
 - Without a token, or with an expired or invalid one, the API answers `401`; with an insufficient role, `403`.
@@ -460,7 +460,7 @@ Docker must be running: the integration tests start a disposable MySQL 8.0 datab
 | Controller integration | `AuthControllerIntegrationTest`, `JwtFilterIntegrationTest`, `NotFoundIntegrationTest`, `CreationIntegrationTest`, `UserControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest`, `BurndownIntegrationTest`, `OpenApiDocIntegrationTest` | HTTP requests with a real JWT: registration and login, role permissions, HTTP codes (400, 401, 403, 404, 409), no password in responses, creation never overwriting an existing item, story point validation, status history and burndown with a fixed clock, `/v3/api-docs` contract used by the frontend |
 | Story generation | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `UserStoryGenerationControllerIntegrationTest` | validation, fallback mode, request sent and response parsing (fake local HTTP server), refusal, truncated response, API error, permissions and HTTP codes, nothing saved |
 
-Last run (`./mvnw verify`): 106 tests, 0 failures; JaCoCo coverage of 76.9% of lines (731/950) and 81.6% of branches (111/136).
+Last run (`./mvnw verify`): 107 tests, 0 failures; JaCoCo coverage of 77.0% of lines (733/952) and 81.9% of branches (113/138).
 
 ### Web interface tests
 
@@ -557,4 +557,3 @@ On a 375 px screen, the sidebar becomes a banner and the columns stack.
 
 - `storyPoints` can only be set when a story is created: no endpoint allows changing it yet.
 - The burndown does not know when a story was assigned to the sprint (see [Data older than the history](#data-older-than-the-history)).
-- A task can be created already assigned (`developer` field of `POST /api/tasks`), even to a user without the `DEV` role: the assignment rules are only checked by `PUT /api/tasks/{taskId}/assign/{devId}`.
