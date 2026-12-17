@@ -129,11 +129,13 @@ Configuration, through environment variables only (no key in the repository):
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `ANTHROPIC_API_KEY` | (empty) | key for Anthropic's Messages API; without a key, generation is unavailable |
-| `STORY_GENERATION_MODEL` | `claude-opus-5-5` | model used |
+| `STORY_GENERATION_MODEL` | `claude-opus-5-5` (`claude-haiku-5-5` with the `prod` profile) | model used |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | API URL |
-| `STORY_GENERATION_TIMEOUT_SECONDS` | `120` | maximum duration of a call |
+| `STORY_GENERATION_DAILY_LIMIT_PER_USER` | `3` | LLM calls per user per day |
+| `STORY_GENERATION_DAILY_LIMIT_TOTAL` | `30` | LLM calls per day, all users together |
+| `STORY_GENERATION_TIMEOUT_SECONDS` | `120` (`40` with the `prod` profile) | maximum duration of a call |
 | `STORY_GENERATION_MAX_DESCRIPTION_LENGTH` | `4000` | maximum length of the description (beyond it: `400`) |
-| `STORY_GENERATION_FALLBACK_ENABLED` | `false` | enables fallback mode |
+| `STORY_GENERATION_FALLBACK_ENABLED` | `false` (`true` with the `prod` profile) | enables fallback mode |
 
 | Situation | Response |
 |-----------|----------|
@@ -141,7 +143,10 @@ Configuration, through environment variables only (no key in the repository):
 | role other than `PO` | `403` |
 | successful generation | `200`, `source: "LLM"`, at most 10 stories |
 | missing key, API error, model refusal or truncated response, with fallback mode disabled | `503`, `error: "GENERATION_UNAVAILABLE"` |
+| daily limit reached, with fallback mode disabled | `429`, `error: "GENERATION_QUOTA_EXCEEDED"` |
 | same cases, with fallback mode enabled | `200`, `source: "FALLBACK"` |
+
+**Daily limit.** Each LLM call is reserved in the database (`generation_usage` table) before it is sent, so the limit holds across restarts and simultaneous requests. A call that fails still counts, because it may have been billed, and the SDK's automatic retries are disabled for the same reason. Fallback mode is free and has no limit.
 
 **Fallback mode** (disabled by default) does not use an LLM: it splits the description into sentences and turns each one into a draft in French, "En tant qu'utilisateur, je veux …" ("As a user, I want …"), with "À définir par le Product Owner" ("To be defined by the Product Owner") as acceptance criteria. It only rephrases the text provided, so it needs even more review.
 
@@ -284,6 +289,7 @@ The schema is created by the Flyway migrations in `src/main/resources/db/migrati
 | V3 | `story_points` column on `user_story` |
 | V4 | unique username (`uk_user_username`); existing duplicates are renamed to `<name>-doublon-<id>`, and the oldest account keeps its name |
 | V5 | `demo_state` table: date of the last demo data reset, unused outside [demo mode](docs/deployment.md) |
+| V6 | `generation_usage` table: number of LLM calls per day |
 
 An existing database created before Flyway is marked as V1 on the first startup (`baseline-on-migrate`), then receives the following migrations. The upgrade to V3 was checked on a copy of the minikube cluster's database.
 
@@ -460,9 +466,9 @@ Docker must be running: the integration tests start a disposable MySQL 8.0 datab
 | Migration and deployment | `UsernameUniqueMigrationTest`, `DeploymentSecretsTest` | V4 on a database containing duplicates; keys read from the Kubernetes Secret, `JWT_SECRET` required by Docker Compose, no real value in the templates |
 | Controller integration | `AuthControllerIntegrationTest`, `JwtFilterIntegrationTest`, `NotFoundIntegrationTest`, `CreationIntegrationTest`, `UserControllerIntegrationTest`, `UserStoryControllerIntegrationTest`, `TaskControllerIntegrationTest`, `BurndownIntegrationTest`, `OpenApiDocIntegrationTest`, `ProductionProfileIntegrationTest` | HTTP requests with a real JWT: registration and login, role permissions, HTTP codes (400, 401, 403, 404, 409), no password in responses, creation never overwriting an existing item, story point validation, status history and burndown with a fixed clock, `/v3/api-docs` contract used by the frontend |
 | Demo mode | `DemoModeIntegrationTest` | demo accounts and data, burndown of the current sprint, nightly reset with an adjustable clock, accounts and deletions protected, refusal of a database that already contains data |
-| Story generation | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `UserStoryGenerationControllerIntegrationTest` | validation, fallback mode, request sent and response parsing (fake local HTTP server), refusal, truncated response, API error, permissions and HTTP codes, nothing saved |
+| Story generation | `UserStoryGenerationServiceTest`, `RuleBasedUserStoryGeneratorTest`, `AnthropicUserStoryGeneratorTest`, `GenerationQuotaIntegrationTest`, `UserStoryGenerationControllerIntegrationTest` | validation, fallback mode, daily limits (including simultaneous requests), request sent and response parsing (fake local HTTP server), refusal, truncated response, API error, permissions and HTTP codes, nothing saved |
 
-Last run (`./mvnw verify`): 119 tests, 0 failures; JaCoCo coverage of 80.7% of lines (874/1083) and 84.3% of branches (145/172).
+Last run (`./mvnw verify`): 130 tests, 0 failures; JaCoCo coverage of 81.2% of lines (902/1111) and 85.3% of branches (157/184).
 
 ### Web interface tests
 

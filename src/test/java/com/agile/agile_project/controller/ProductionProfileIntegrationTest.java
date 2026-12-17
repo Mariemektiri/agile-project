@@ -4,6 +4,7 @@ import com.agile.agile_project.model.enums.Role;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.nio.file.Files;
@@ -13,6 +14,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -55,6 +57,17 @@ class ProductionProfileIntegrationTest extends AbstractControllerIntegrationTest
                         .header("Origin", "https://autre-site.example")
                         .header("Access-Control-Request-Method", "POST"))
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test
+    void sansCleLaGenerationEstGratuiteEtAvecUneCleElleUtiliseHaiku() throws Exception {
+        assertThat(environment.getProperty("story-generation.model")).isEqualTo("claude-haiku-5-5");
+
+        mockMvc.perform(post("/api/user-stories/generate").header("Authorization", bearer("po", Role.PO))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"Les membres doivent pouvoir se connecter\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("FALLBACK"));
     }
 
     @Test

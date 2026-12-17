@@ -24,7 +24,9 @@ Secrets exist only in the hosts' settings, never in the repository.
 | `JAVA_TOOL_OPTIONS` | no | no | `-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1`: faster startup and less memory on a small instance |
 | `DEMO_MODE` | yes | no | `true`: demo accounts, fictional data, nightly reset. **Only on an empty database** (see below) |
 | `TZ` | no | no | `Europe/Paris`: the burndown changes day at midnight in France instead of UTC, and the demo reset follows French time |
-| `ANTHROPIC_API_KEY` | no | yes | not set: no paid AI call is possible |
+| `ANTHROPIC_API_KEY` | no | yes | not set: no paid AI call is possible (see below) |
+| `STORY_GENERATION_DAILY_LIMIT_PER_USER` | no | no | `3` by default |
+| `STORY_GENERATION_DAILY_LIMIT_TOTAL` | no | no | `30` by default |
 | `PORT` | - | no | set by Cloud Run, do not define it |
 
 ### Web interface (Vercel)
@@ -50,6 +52,15 @@ Secrets exist only in the hosts' settings, never in the repository.
 - Safety lock: the API refuses to start in demo mode on a database that already contains data it did not create itself.
 - Sign-up, any change to an account and every deletion are refused (403 `DEMO_MODE`). The API has no password change.
 - The demo password is public on purpose. Visitors share the same data until the next reset.
+
+## Story generation
+
+By default there is no key: generation uses simple rules, for free. To turn the AI on, set `ANTHROPIC_API_KEY`; to turn it off, remove it. The `prod` profile selects `claude-haiku-5-5` and falls back to the rules when the AI fails or a daily limit is reached.
+
+- **Limits:** 3 AI generations per user and 30 in total per day. They are stored in the database; neither a restart nor the demo reset clears them.
+- **Shared demo account:** only a Product Owner can generate, and all visitors share `camille.po`. The demo therefore allows 3 AI generations per day for all visitors together, unless `STORY_GENERATION_DAILY_LIMIT_PER_USER` is raised.
+- **Maximum cost:** a call produces at most 16,000 output tokens, at $0.50 per million: $0.008. The input is limited to 4,000 characters; counting 5,000 tokens with the instructions, at $0.10 per million: $0.0005. 30 × $0.0085 = about $0.26 per day at the very most ([prices](https://platform.claude.com/docs/en/about-claude/pricing) read on 17 December 2026).
+- As a second safety net, set a monthly spend limit in the Claude Console.
 
 ## Cold starts
 

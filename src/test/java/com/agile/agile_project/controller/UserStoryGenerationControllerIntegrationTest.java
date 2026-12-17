@@ -51,6 +51,21 @@ class UserStoryGenerationControllerIntegrationTest extends AbstractControllerInt
     }
 
     @Test
+    void laQuatriemeGenerationPayanteDuJourRenvoie429() throws Exception {
+        jdbcTemplate.update("DELETE FROM generation_usage");
+        Mockito.when(generator.isConfigured()).thenReturn(true);
+        Mockito.when(generator.name()).thenReturn("modele-simule");
+        String po = bearer("po", Role.PO);
+
+        for (int attendu : new int[] {200, 200, 200, 429}) {
+            mockMvc.perform(post("/api/user-stories/generate").header("Authorization", po)
+                            .contentType(MediaType.APPLICATION_JSON).content(CORPS))
+                    .andExpect(status().is(attendu));
+        }
+        Mockito.verify(generator, Mockito.times(3)).generate(anyString());
+    }
+
+    @Test
     void unDevNePeutPasGenererDeStories() throws Exception {
         mockMvc.perform(post("/api/user-stories/generate")
                         .header("Authorization", bearer("dev", Role.DEV))

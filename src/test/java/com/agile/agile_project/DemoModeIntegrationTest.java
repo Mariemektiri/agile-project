@@ -170,6 +170,16 @@ class DemoModeIntegrationTest {
         assertThat(demoDataService.resetIfStale()).isFalse(); // une seule fois par jour
     }
 
+    @Test
+    void laReinitialisationNeRendPasDeGenerationsPayantes() {
+        jdbcTemplate.update("INSERT INTO generation_usage VALUES ('2026-06-11', 'total', 30)");
+
+        horloge.regler(MIDI.toLocalDate().plusDays(1).atTime(3, 0));
+        assertThat(demoDataService.resetIfStale()).isTrue();
+
+        assertThat(compter("generation_usage WHERE used = 30")).isEqualTo(1);
+    }
+
     private void verifieRefusDemo(MockHttpServletRequestBuilder requete) throws Exception {
         mockMvc.perform(requete.contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"intrus\",\"password\":\"x\",\"role\":\"SCRUM_MASTER\"}"))
